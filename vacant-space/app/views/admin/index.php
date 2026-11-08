@@ -974,6 +974,334 @@
         </div>
         <div id="full-engagement-chart" class="w-full"></div>
       </div>
+
+      <!-- ==================== KREWE REWARDS CATALOGUE MANAGER ==================== -->
+      <div class="bg-[#111111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-5 border-b border-white/10 bg-black/40 flex flex-col md:flex-row justify-between md:items-center gap-4">
+          <div>
+            <h3 class="text-xl font-bold font-oswald text-white uppercase tracking-wider flex items-center gap-2">
+              <i data-lucide="gift" class="w-5 h-5 text-[var(--gold)]"></i>
+              Krewe Rewards Catalogue Management (<?= count($kreweRewardsCatalogue ?? []) ?> Rewards)
+            </h3>
+            <p class="text-xs text-neutral-400">Create, edit, update stock, change images, or activate/deactivate loyalty rewards in PostgreSQL.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="relative w-48 sm:w-64">
+              <input
+                type="text"
+                id="admin-reward-search"
+                oninput="filterAdminRewards(this.value)"
+                placeholder="Search rewards..."
+                class="w-full pl-9 pr-4 py-2 border border-white/15 bg-black/50 rounded-xl text-xs focus:outline-none focus:border-[var(--gold)] text-white placeholder-neutral-500 transition"
+              />
+              <i data-lucide="search" class="absolute left-3 top-2.5 h-4 w-4 text-neutral-500"></i>
+            </div>
+            <button onclick="openRewardEditorModal()" class="bg-[var(--gold)] text-black px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-yellow-500 transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-4 h-4"></i> New Reward
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+          <table class="w-full text-left">
+            <thead class="bg-black/80 text-neutral-400 text-[11px] uppercase tracking-wider border-b border-white/10 sticky top-0 z-10">
+              <tr>
+                <th class="px-5 py-3.5 font-semibold">Reward</th>
+                <th class="px-5 py-3.5 font-semibold">Category & Type</th>
+                <th class="px-5 py-3.5 font-semibold">Points Cost</th>
+                <th class="px-5 py-3.5 font-semibold">Stock / Limit</th>
+                <th class="px-5 py-3.5 font-semibold">Status</th>
+                <th class="px-5 py-3.5 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-xs">
+              <?php foreach (($kreweRewardsCatalogue ?? []) as $rw):
+                $rwActive = !empty($rw['is_active']);
+                $rwStock = $rw['stock_quantity'];
+                $rwLimit = $rw['redemption_limit'];
+              ?>
+                <tr class="hover:bg-white/5 transition-colors admin-reward-row" data-search="<?= htmlspecialchars(strtolower(($rw['name'] ?? '') . ' ' . ($rw['category'] ?? '') . ' ' . ($rw['reward_type'] ?? ''))) ?>">
+                  <td class="px-5 py-3.5">
+                    <div class="flex items-center gap-3">
+                      <img src="<?= htmlspecialchars($rw['image_url'] ?? '/public/images/Island IPA.png') ?>" alt="<?= htmlspecialchars($rw['name']) ?>" class="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0" />
+                      <div>
+                        <div class="font-bold text-white text-sm"><?= htmlspecialchars($rw['name']) ?></div>
+                        <div class="text-[11px] text-neutral-400 max-w-xs truncate"><?= htmlspecialchars($rw['description'] ?? '') ?></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-neutral-200 font-semibold"><?= htmlspecialchars($rw['category'] ?? 'Rewards') ?></span>
+                    <span class="block text-[10px] text-neutral-500 uppercase mt-1"><?= htmlspecialchars($rw['reward_type'] ?? 'physical') ?></span>
+                  </td>
+                  <td class="px-5 py-3.5 font-oswald font-bold text-base text-[var(--gold)]">
+                    <?= number_format((int)$rw['points_required']) ?> PTS
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-semibold text-white">
+                      <?= $rwStock === null ? '<span class="text-emerald-400">Unlimited</span>' : ((int)$rwStock . ' in stock') ?>
+                    </div>
+                    <div class="text-[10px] text-neutral-500">
+                      <?= $rwLimit === null ? 'No per-user limit' : ('Max ' . (int)$rwLimit . ' / customer') ?>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <?php if (!$rwActive): ?>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-neutral-800 text-neutral-400 border border-white/10">Inactive</span>
+                    <?php elseif ($rwStock !== null && (int)$rwStock <= 0): ?>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-red-500/10 text-red-400 border border-red-500/30">Out of Stock</span>
+                    <?php elseif ($rwStock !== null && (int)$rwStock <= 10): ?>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/30">Low Stock</span>
+                    <?php else: ?>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Active</span>
+                    <?php endif; ?>
+                  </td>
+                  <td class="px-5 py-3.5 text-right">
+                    <div class="inline-flex items-center gap-2">
+                      <button
+                        onclick='openRewardEditorModal(<?= htmlspecialchars(json_encode($rw), ENT_QUOTES, "UTF-8") ?>)'
+                        class="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-[11px] transition"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onclick="toggleAdminRewardActive('<?= htmlspecialchars($rw['id']) ?>', <?= $rwActive ? 'false' : 'true' ?>)"
+                        class="px-2.5 py-1.5 rounded-lg <?= $rwActive ? 'bg-red-500/15 text-red-300 hover:bg-red-500/25 border border-red-500/30' : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30' ?> font-bold text-[11px] transition"
+                      >
+                        <?= $rwActive ? 'Deactivate' : 'Activate' ?>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ==================== CUSTOMER REDEMPTIONS FULFILMENT & POINTS ADJUSTMENT ==================== -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Customer Redemptions Fulfilment Table (2 cols) -->
+        <div class="lg:col-span-2 bg-[#111111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+          <div class="px-6 py-5 border-b border-white/10 bg-black/40 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+            <div>
+              <h3 class="text-lg font-bold font-oswald text-white uppercase tracking-wider flex items-center gap-2">
+                <i data-lucide="ticket" class="w-5 h-5 text-teal-400"></i>
+                Customer Reward Redemptions (<?= count($kreweRedemptions ?? []) ?>)
+              </h3>
+              <p class="text-xs text-neutral-400">Search by customer, reward, or reference (`KRW-...` / `JB-...`). Cancelling or refunding returns points automatically.</p>
+            </div>
+            <div class="relative w-full sm:w-60">
+              <input
+                type="text"
+                id="admin-redemption-search"
+                oninput="filterAdminRedemptions(this.value)"
+                placeholder="Search ref, voucher, customer..."
+                class="w-full pl-8 pr-3 py-1.5 border border-white/15 bg-black/50 rounded-xl text-xs focus:outline-none focus:border-[var(--gold)] text-white placeholder-neutral-500"
+              />
+              <i data-lucide="search" class="absolute left-2.5 top-2 h-3.5 w-3.5 text-neutral-500"></i>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-black/80 text-neutral-400 text-[10px] uppercase tracking-wider border-b border-white/10 sticky top-0 z-10">
+                <tr>
+                  <th class="px-4 py-3">Reference & Voucher</th>
+                  <th class="px-4 py-3">Customer</th>
+                  <th class="px-4 py-3">Reward & Points</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Fulfilment Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                <?php if (empty($kreweRedemptions)): ?>
+                  <tr>
+                    <td colspan="5" class="px-4 py-8 text-center text-neutral-500 italic">No customer reward redemptions recorded yet.</td>
+                  </tr>
+                <?php else: ?>
+                  <?php foreach ($kreweRedemptions as $red):
+                    $rStatus = $red['status'] ?? 'Pending';
+                    $badgeCls = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+                    if ($rStatus === 'Fulfilled') $badgeCls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+                    elseif ($rStatus === 'Ready for Collection' || $rStatus === 'Approved') $badgeCls = 'bg-teal-500/10 text-teal-300 border-teal-500/30';
+                    elseif ($rStatus === 'Cancelled' || $rStatus === 'Refunded') $badgeCls = 'bg-red-500/10 text-red-400 border-red-500/30';
+                    $searchBlob = strtolower(($red['redemption_reference'] ?? '') . ' ' . ($red['voucher_code'] ?? '') . ' ' . ($red['customer_name'] ?? '') . ' ' . ($red['customer_email'] ?? '') . ' ' . ($red['reward_name'] ?? '') . ' ' . $rStatus);
+                  ?>
+                    <tr class="hover:bg-white/5 transition-colors admin-redemption-row" data-search="<?= htmlspecialchars($searchBlob) ?>">
+                      <td class="px-4 py-3">
+                        <span class="font-mono font-bold text-amber-300 block"><?= htmlspecialchars($red['redemption_reference']) ?></span>
+                        <?php if (!empty($red['voucher_code'])): ?>
+                          <span class="font-mono text-[10px] text-teal-300 bg-teal-950/60 border border-teal-700/40 px-1.5 py-0.5 rounded inline-block mt-0.5"><?= htmlspecialchars($red['voucher_code']) ?></span>
+                        <?php endif; ?>
+                        <span class="block text-[10px] text-neutral-500 mt-0.5"><?= date('M j, Y g:i A', strtotime($red['redeemed_at'] ?? 'now')) ?></span>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="font-bold text-white"><?= htmlspecialchars($red['customer_name'] ?? $red['user_id']) ?></div>
+                        <div class="text-[10px] text-neutral-400"><?= htmlspecialchars($red['customer_email'] ?? '') ?></div>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="font-bold text-white"><?= htmlspecialchars($red['reward_name']) ?></div>
+                        <div class="text-[11px] text-[var(--gold)] font-mono">-<?= number_format((int)$red['points_spent']) ?> PTS</div>
+                      </td>
+                      <td class="px-4 py-3">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border <?= $badgeCls ?>">
+                          <?= htmlspecialchars($rStatus) ?>
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-right">
+                        <div class="inline-flex items-center gap-1.5">
+                          <select id="redemption-status-<?= (int)$red['id'] ?>" class="bg-black/70 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white focus:border-[var(--gold)] outline-none">
+                            <?php foreach (['Pending', 'Approved', 'Ready for Collection', 'Fulfilled', 'Cancelled', 'Refunded'] as $stOpt): ?>
+                              <option value="<?= $stOpt ?>" <?= $rStatus === $stOpt ? 'selected' : '' ?>><?= $stOpt ?></option>
+                            <?php endforeach; ?>
+                          </select>
+                          <button
+                            onclick="adminUpdateRedemptionStatus(<?= (int)$red['id'] ?>)"
+                            class="bg-[var(--gold)] hover:bg-yellow-500 text-black font-bold uppercase text-[10px] px-2.5 py-1 rounded-lg transition"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                <?php endif; ?>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Admin Points Adjustment & Audit Panel (1 col) -->
+        <div class="bg-[#111111] border border-white/10 rounded-2xl shadow-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-white/10">
+              <div class="p-2 bg-amber-500/10 text-[var(--gold)] border border-amber-500/20 rounded-xl">
+                <i data-lucide="sliders" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-lg font-oswald text-white uppercase tracking-wide">Adjust Customer Points</h3>
+                <p class="text-[11px] text-neutral-400">Issue bonus points or deduct balances with a mandatory audit record.</p>
+              </div>
+            </div>
+
+            <form id="admin-adjust-points-form" onsubmit="submitAdminPointsAdjustment(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-neutral-400 mb-1">Select Krewe Member</label>
+                <select id="adj-user-id" required class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:border-[var(--gold)] outline-none">
+                  <?php foreach (($kreweCustomerAccounts ?? []) as $acct): ?>
+                    <option value="<?= htmlspecialchars($acct['user_id'] ?? $acct['id'] ?? '') ?>">
+                      <?= htmlspecialchars($acct['name']) ?> (<?= htmlspecialchars($acct['email']) ?>) — <?= number_format((int)($acct['available_points'] ?? 0)) ?> PTS
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-neutral-400 mb-1">Points Delta (+/-)</label>
+                  <input
+                    type="number"
+                    id="adj-points-delta"
+                    required
+                    placeholder="e.g. 500 or -250"
+                    class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:border-[var(--gold)] outline-none font-mono"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-neutral-400 mb-1">Adjustment Type</label>
+                  <select id="adj-tx-type" class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:border-[var(--gold)] outline-none">
+                    <option value="admin_adjustment">Admin Adjustment</option>
+                    <option value="bonus">Bonus Award</option>
+                    <option value="promotional">Promotional Event</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-neutral-400 mb-1">Mandatory Audit Reason</label>
+                <textarea
+                  id="adj-reason"
+                  rows="3"
+                  required
+                  placeholder="Explain why points are being added or deducted (recorded in points_transactions)..."
+                  class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:border-[var(--gold)] outline-none"
+                ></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 bg-[var(--gold)] hover:bg-yellow-500 text-black font-bold uppercase tracking-wider text-xs rounded-xl transition shadow-lg">
+                Commit Points Adjustment
+              </button>
+            </form>
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-white/10">
+            <h4 class="text-xs font-bold uppercase text-neutral-400 mb-2">Customer Balances Snapshot</h4>
+            <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+              <?php foreach (($kreweCustomerAccounts ?? []) as $acct): ?>
+                <div class="flex justify-between items-center text-xs bg-black/40 px-3 py-1.5 rounded-lg border border-white/5">
+                  <span class="text-neutral-200 font-medium truncate"><?= htmlspecialchars($acct['name']) ?></span>
+                  <span class="font-mono font-bold text-[var(--gold)]"><?= number_format((int)($acct['available_points'] ?? 0)) ?> PTS</span>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== LOYALTY POINTS TRANSACTION LEDGER ==================== -->
+      <div class="bg-[#111111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/10 bg-black/40 flex justify-between items-center">
+          <div>
+            <h3 class="text-lg font-bold font-oswald text-white uppercase tracking-wider flex items-center gap-2">
+              <i data-lucide="scroll-text" class="w-5 h-5 text-amber-400"></i>
+              Live Loyalty Points Transaction Ledger (`points_transactions`)
+            </h3>
+            <p class="text-xs text-neutral-400">Immutable PostgreSQL audit trail of every point earned, redeemed, refunded, or adjusted.</p>
+          </div>
+          <span class="text-xs font-mono text-neutral-400"><?= count($kreweTransactions ?? []) ?> recent entries</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[380px] overflow-y-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-black/80 text-neutral-400 text-[10px] uppercase tracking-wider border-b border-white/10 sticky top-0 z-10">
+              <tr>
+                <th class="px-5 py-3">Date / Time</th>
+                <th class="px-5 py-3">Customer</th>
+                <th class="px-5 py-3">Type</th>
+                <th class="px-5 py-3">Description & Reason</th>
+                <th class="px-5 py-3">Reference</th>
+                <th class="px-5 py-3 text-right">Points</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5">
+              <?php foreach (($kreweTransactions ?? []) as $tx):
+                $pts = (int)($tx['points_amount'] ?? $tx['points'] ?? 0);
+                $isPos = $pts >= 0;
+                $refStr = $tx['redemption_reference'] ?? ($tx['order_id'] ?? '—');
+              ?>
+                <tr class="hover:bg-white/5 transition-colors">
+                  <td class="px-5 py-3 text-neutral-400 whitespace-nowrap"><?= date('M j, Y g:i A', strtotime($tx['created_at'] ?? 'now')) ?></td>
+                  <td class="px-5 py-3">
+                    <div class="font-bold text-white"><?= htmlspecialchars($tx['customer_name'] ?? $tx['user_id']) ?></div>
+                    <div class="text-[10px] text-neutral-500"><?= htmlspecialchars($tx['customer_email'] ?? '') ?></div>
+                  </td>
+                  <td class="px-5 py-3">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-white/5 border border-white/10 text-neutral-300">
+                      <?= htmlspecialchars($tx['transaction_type']) ?>
+                    </span>
+                  </td>
+                  <td class="px-5 py-3 text-neutral-200 max-w-md"><?= htmlspecialchars($tx['description']) ?></td>
+                  <td class="px-5 py-3 font-mono text-[11px] text-amber-300"><?= htmlspecialchars($refStr) ?></td>
+                  <td class="px-5 py-3 text-right font-mono font-bold <?= $isPos ? 'text-emerald-400' : 'text-red-400' ?>">
+                    <?= ($isPos ? '+' : '') . number_format($pts) ?> PTS
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- ==================== TAB 8: ORDERS MANAGEMENT ==================== -->
@@ -999,11 +1327,11 @@
             <thead class="bg-black/60 text-neutral-400 text-xs uppercase tracking-wider border-b border-white/10">
               <tr>
                 <th class="px-6 py-4 font-semibold">Order ID</th>
-                <th class="px-6 py-4 font-semibold">Customer</th>
-                <th class="px-6 py-4 font-semibold">Delivery Mode</th>
+                <th class="px-6 py-4 font-semibold">Customer & Items</th>
+                <th class="px-6 py-4 font-semibold">Delivery & Payment</th>
                 <th class="px-6 py-4 font-semibold">Current Status</th>
                 <th class="px-6 py-4 font-semibold">Total</th>
-                <th class="px-6 py-4 font-semibold text-right">Update Order Status</th>
+                <th class="px-6 py-4 font-semibold text-right">Actions & Status</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-white/5">
@@ -1012,17 +1340,39 @@
                 $statusColor = str_contains(strtolower($order['status'] ?? ''), 'ready') ? 'amber' : ($order['status'] === 'Delivered' || $order['status'] === 'Picked Up' ? 'emerald' : 'blue');
               ?>
                 <tr class="hover:bg-white/5 transition-colors">
-                  <td class="px-6 py-4 font-mono font-bold text-amber-300">#<?= htmlspecialchars($order['id']) ?></td>
-                  <td class="px-6 py-4 font-bold text-white"><?= htmlspecialchars($order['customer'] ?? 'Jeff Smith') ?></td>
-                  <td class="px-6 py-4 text-xs font-semibold text-neutral-300">
-                    <?php if ($isPickup): ?>
-                      <span class="bg-amber-950/60 text-amber-400 border border-amber-800/40 px-2.5 py-1 rounded-full inline-flex items-center gap-1">
-                        <i data-lucide="store" class="w-3.5 h-3.5"></i> Taproom Pickup
-                      </span>
-                    <?php else: ?>
-                      <span class="bg-teal-950/60 text-teal-400 border border-teal-800/40 px-2.5 py-1 rounded-full inline-flex items-center gap-1">
-                        <i data-lucide="truck" class="w-3.5 h-3.5"></i> Island Delivery
-                      </span>
+                  <td class="px-6 py-4">
+                    <span class="font-mono font-bold text-amber-300 block">#<?= htmlspecialchars($order['id']) ?></span>
+                    <span class="text-[10px] text-neutral-500"><?= htmlspecialchars($order['date'] ?? '') ?></span>
+                  </td>
+                  <td class="px-6 py-4">
+                    <div class="font-bold text-white"><?= htmlspecialchars($order['customer'] ?? 'Jeff Smith') ?></div>
+                    <?php if (!empty($order['items'])): ?>
+                      <div class="text-[11px] text-neutral-400 mt-0.5 max-w-xs truncate">
+                        <?php
+                          $itemNames = array_map(function($it) {
+                              return ($it['name'] ?? 'Item') . ' (x' . ($it['qty'] ?? $it['quantity'] ?? 1) . ')';
+                          }, $order['items']);
+                          echo htmlspecialchars(implode(', ', $itemNames));
+                        ?>
+                      </div>
+                    <?php endif; ?>
+                  </td>
+                  <td class="px-6 py-4 text-xs font-semibold text-neutral-300 space-y-1">
+                    <div>
+                      <?php if ($isPickup): ?>
+                        <span class="bg-amber-950/60 text-amber-400 border border-amber-800/40 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 text-[11px]">
+                          <i data-lucide="store" class="w-3 h-3"></i> Taproom Pickup
+                        </span>
+                      <?php else: ?>
+                        <span class="bg-teal-950/60 text-teal-400 border border-teal-800/40 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 text-[11px]">
+                          <i data-lucide="truck" class="w-3 h-3"></i> Island Delivery
+                        </span>
+                      <?php endif; ?>
+                    </div>
+                    <?php if (!empty($order['payment_method'])): ?>
+                      <div class="text-[10px] text-neutral-400 font-mono">
+                        💳 <?= htmlspecialchars($order['payment_method']) ?>
+                      </div>
                     <?php endif; ?>
                   </td>
                   <td class="px-6 py-4">
@@ -1034,6 +1384,9 @@
                   <td class="px-6 py-4 font-oswald font-bold text-white text-lg">$<?= number_format($order['total'], 2) ?></td>
                   <td class="px-6 py-4 text-right">
                     <div class="inline-flex items-center gap-2">
+                      <a href="?route=checkout&order_id=<?= urlencode($order['id']) ?>" class="bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold uppercase px-2.5 py-1.5 rounded-xl border border-white/15 transition flex items-center gap-1" title="View Official Invoice">
+                        <i data-lucide="file-text" class="w-3 h-3 text-[var(--gold)]"></i> Invoice
+                      </a>
                       <select id="status-select-<?= htmlspecialchars($order['id']) ?>" class="bg-black/60 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-[var(--gold)] font-medium">
                         <option value="Order Placed" <?= $order['status'] === 'Order Placed' ? 'selected' : '' ?>>1. Order Placed</option>
                         <option value="Brewing & Bottling" <?= $order['status'] === 'Brewing & Bottling' ? 'selected' : '' ?>>2. Brewing & Bottling</option>
@@ -1041,6 +1394,7 @@
                         <option value="Ready for Brewery Collection" <?= ($order['status'] === 'Ready for Brewery Collection' || $order['status'] === 'Ready for Collection') ? 'selected' : '' ?>>4. Ready for Collection 🍺</option>
                         <option value="Delivered" <?= $order['status'] === 'Delivered' ? 'selected' : '' ?>>5. Delivered ✅</option>
                         <option value="Picked Up" <?= $order['status'] === 'Picked Up' ? 'selected' : '' ?>>6. Picked Up 🎉</option>
+                        <option value="Cancelled" <?= $order['status'] === 'Cancelled' ? 'selected' : '' ?>>7. Cancelled ❌ (Reverses Earned Points)</option>
                       </select>
                       <button onclick="adminUpdateStatus('<?= htmlspecialchars($order['id']) ?>')" class="bg-[var(--gold)] text-black hover:bg-yellow-500 font-bold uppercase text-[10px] px-3 py-1.5 rounded-xl transition shadow flex items-center gap-1">
                         <i data-lucide="refresh-cw" class="w-3 h-3"></i> Save
@@ -1442,6 +1796,97 @@
   </div>
 </div>
 
+<!-- 4. KREWE REWARD EDITOR MODAL -->
+<div id="reward-editor-modal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden pointer-events-auto">
+  <div class="bg-[#111111] border border-white/15 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+    <button onclick="closeRewardEditorModal()" class="absolute top-4 right-4 text-neutral-400 hover:text-white p-2 rounded-full hover:bg-neutral-800">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="p-2.5 bg-[var(--gold)] text-black rounded-xl">
+        <i data-lucide="gift" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h3 id="reward-modal-title" class="font-bold text-xl font-oswald text-white uppercase">Create / Edit Krewe Reward</h3>
+        <p class="text-xs text-neutral-400">Persist reward details, points required, stock, and active status to PostgreSQL.</p>
+      </div>
+    </div>
+
+    <form id="reward-editor-form" onsubmit="submitSaveReward(event)" class="space-y-4">
+      <input type="hidden" id="rw-id" value="" />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Reward Name *</label>
+          <input type="text" id="rw-name" required placeholder="e.g. Krewe Sticker Pack" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Category *</label>
+          <select id="rw-category" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)]">
+            <option value="Merchandise">Merchandise</option>
+            <option value="Drinkware">Drinkware</option>
+            <option value="Apparel">Apparel</option>
+            <option value="Discount">Discount</option>
+            <option value="Rewards">Rewards</option>
+            <option value="Access">Access</option>
+            <option value="Experience">Experience</option>
+            <option value="Prestige">Prestige</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Points Required *</label>
+          <input type="number" id="rw-points" min="1" required placeholder="500" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)] font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Reward Type *</label>
+          <select id="rw-type" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)]">
+            <option value="physical">physical</option>
+            <option value="discount">discount</option>
+            <option value="voucher">voucher</option>
+            <option value="experience">experience</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Active Status</label>
+          <select id="rw-active" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)]">
+            <option value="1">Active (Visible & Redeemable)</option>
+            <option value="0">Inactive (Hidden / Disabled)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Stock Quantity (blank = Unlimited)</label>
+          <input type="number" id="rw-stock" min="0" placeholder="Leave blank for unlimited" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)] font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Per-Customer Limit (blank = None)</label>
+          <input type="number" id="rw-limit" min="1" placeholder="Leave blank for no limit" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)] font-mono" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Reward Image URL</label>
+        <input type="text" id="rw-image" placeholder="/public/images/Island IPA.png" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)]" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase text-neutral-400 mb-1">Description</label>
+        <textarea id="rw-description" rows="3" required placeholder="Describe the reward and how it is fulfilled..." class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--gold)]"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+        <button type="button" onclick="closeRewardEditorModal()" class="px-4 py-2 bg-neutral-800 text-neutral-300 rounded-xl text-xs font-bold hover:bg-neutral-700 transition">Cancel</button>
+        <button type="submit" class="px-5 py-2 bg-[var(--gold)] text-black rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-yellow-500 transition">Save Reward</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Hidden File Input for Image Upload -->
 <input type="file" id="admin-file-uploader" class="hidden" accept="image/*" />
 
@@ -1675,6 +2120,175 @@ function deleteBeerProduct(id, name) {
       }
     });
   }
+}
+
+// ==================== KREWE REWARDS & LOYALTY ADMIN CONTROLLERS ====================
+function filterAdminRewards(term) {
+  const q = (term || '').toLowerCase().trim();
+  document.querySelectorAll('.admin-reward-row').forEach(row => {
+    const s = row.getAttribute('data-search') || '';
+    row.style.display = (!q || s.includes(q)) ? '' : 'none';
+  });
+}
+
+function filterAdminRedemptions(term) {
+  const q = (term || '').toLowerCase().trim();
+  document.querySelectorAll('.admin-redemption-row').forEach(row => {
+    const s = row.getAttribute('data-search') || '';
+    row.style.display = (!q || s.includes(q)) ? '' : 'none';
+  });
+}
+
+function openRewardEditorModal(rw = null) {
+  const modal = document.getElementById('reward-editor-modal');
+  if (!modal) return;
+
+  if (rw) {
+    document.getElementById('reward-modal-title').innerText = 'Edit Reward: ' + (rw.name || '');
+    document.getElementById('rw-id').value = rw.id || '';
+    document.getElementById('rw-name').value = rw.name || '';
+    document.getElementById('rw-category').value = rw.category || 'Rewards';
+    document.getElementById('rw-points').value = rw.points_required || 500;
+    document.getElementById('rw-type').value = rw.reward_type || 'physical';
+    document.getElementById('rw-active').value = rw.is_active ? '1' : '0';
+    document.getElementById('rw-stock').value = (rw.stock_quantity !== null && rw.stock_quantity !== undefined) ? rw.stock_quantity : '';
+    document.getElementById('rw-limit').value = (rw.redemption_limit !== null && rw.redemption_limit !== undefined) ? rw.redemption_limit : '';
+    document.getElementById('rw-image').value = rw.image_url || '/public/images/Island IPA.png';
+    document.getElementById('rw-description').value = rw.description || '';
+  } else {
+    document.getElementById('reward-modal-title').innerText = 'Create New Krewe Reward';
+    document.getElementById('rw-id').value = '';
+    document.getElementById('rw-name').value = '';
+    document.getElementById('rw-category').value = 'Merchandise';
+    document.getElementById('rw-points').value = 500;
+    document.getElementById('rw-type').value = 'physical';
+    document.getElementById('rw-active').value = '1';
+    document.getElementById('rw-stock').value = '';
+    document.getElementById('rw-limit').value = '';
+    document.getElementById('rw-image').value = '/public/images/Island IPA.png';
+    document.getElementById('rw-description').value = '';
+  }
+
+  modal.classList.remove('hidden');
+}
+
+function closeRewardEditorModal() {
+  const modal = document.getElementById('reward-editor-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function submitSaveReward(e) {
+  e.preventDefault();
+  const payload = {
+    id: document.getElementById('rw-id').value,
+    name: document.getElementById('rw-name').value,
+    category: document.getElementById('rw-category').value,
+    points_required: parseInt(document.getElementById('rw-points').value, 10),
+    reward_type: document.getElementById('rw-type').value,
+    is_active: document.getElementById('rw-active').value === '1',
+    stock_quantity: document.getElementById('rw-stock').value,
+    redemption_limit: document.getElementById('rw-limit').value,
+    image_url: document.getElementById('rw-image').value,
+    description: document.getElementById('rw-description').value
+  };
+
+  fetch('?route=admin/saveReward', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      alert('Krewe reward saved successfully!');
+      window.location.reload();
+    } else {
+      alert('Failed to save reward: ' + (data.error || 'Unknown error'));
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    alert('Error saving reward.');
+  });
+}
+
+function toggleAdminRewardActive(rewardId, makeActive) {
+  fetch('?route=admin/toggleRewardStatus', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: rewardId, is_active: makeActive })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      window.location.reload();
+    } else {
+      alert('Failed to toggle reward status: ' + (data.error || 'Unknown error'));
+    }
+  });
+}
+
+function adminUpdateRedemptionStatus(redemptionId) {
+  const select = document.getElementById('redemption-status-' + redemptionId);
+  if (!select) return;
+  const newStatus = select.value;
+
+  if ((newStatus === 'Cancelled' || newStatus === 'Refunded') &&
+      !confirm('Setting status to "' + newStatus + '" will automatically refund the spent Krewe points to the customer and restore stock. Proceed?')) {
+    return;
+  }
+
+  fetch('?route=admin/updateRedemptionStatus', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ redemption_id: redemptionId, status: newStatus })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      alert(data.message || ('Redemption status updated to ' + newStatus));
+      window.location.reload();
+    } else {
+      alert('Failed to update redemption: ' + (data.error || 'Unknown error'));
+    }
+  });
+}
+
+function submitAdminPointsAdjustment(e) {
+  e.preventDefault();
+  const userId = document.getElementById('adj-user-id').value;
+  const delta = parseInt(document.getElementById('adj-points-delta').value, 10);
+  const txType = document.getElementById('adj-tx-type').value;
+  const reason = document.getElementById('adj-reason').value.trim();
+
+  if (!userId || !delta || isNaN(delta)) {
+    alert('Please enter a non-zero points adjustment value.');
+    return;
+  }
+  if (!reason) {
+    alert('A mandatory audit reason is required to adjust customer points.');
+    return;
+  }
+
+  fetch('?route=admin/adjustCustomerPoints', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      user_id: userId,
+      points_delta: delta,
+      transaction_type: txType,
+      reason: reason
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      alert(data.message || 'Customer points adjusted successfully!');
+      window.location.reload();
+    } else {
+      alert('Adjustment failed: ' + (data.error || 'Unknown error'));
+    }
+  });
 }
 
 // DOM LOADED EVENT

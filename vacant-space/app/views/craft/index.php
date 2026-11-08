@@ -559,23 +559,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     addToCartBtn.addEventListener('click', () => {
-        if (!config.name) {
-            nameInput.classList.add('border-trini-red', 'bg-red-950/20');
-            setTimeout(() => nameInput.classList.remove('border-trini-red', 'bg-red-950/20'), 1000);
-            nameInput.focus();
-            return;
+        const brewName = (config.name && config.name.trim()) ? config.name.trim() : `Custom ${config.malt} Lager`;
+        config.name = brewName;
+        if (nameInput && !nameInput.value.trim()) {
+            nameInput.value = brewName;
         }
+        updateUI();
 
-        const btnIcon = addToCartBtn.querySelector('i');
-        btnIcon.className = 'w-5 h-5 mr-2 animate-spin';
-        btnIcon.setAttribute('data-lucide', 'loader-2');
-        lucide.createIcons();
+        const originalBtnHtml = addToCartBtn.innerHTML;
+        addToCartBtn.setAttribute('disabled', 'true');
+        addToCartBtn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 mr-2 animate-spin"></i> Adding Custom Batch...';
+        if (window.lucide) lucide.createIcons();
 
         fetch('?route=craft/addCustomToCart', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                name: config.name,
+                name: brewName,
                 malt: config.malt,
                 hops: config.hops,
                 abv: config.abv,
@@ -587,22 +587,45 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                // Update header cart count UI if function exists
-                const cartCountEl = document.querySelector('.cart-count');
-                if (cartCountEl) {
-                    cartCountEl.innerText = data.count;
-                    cartCountEl.classList.remove('hidden');
-                }
+                addToCartBtn.innerHTML = '<i data-lucide="check" class="w-5 h-5 mr-2"></i> Added to Cart!';
+                if (window.lucide) lucide.createIcons();
 
-                // Redirect directly to checkout
-                window.location.href = '?route=cart/checkout';
+                // Update header & sidebar cart count badges
+                document.querySelectorAll('.cart-count').forEach(badge => {
+                    badge.innerText = data.count;
+                    badge.classList.remove('hidden');
+                    badge.classList.add('animate-bounce');
+                });
+                document.querySelectorAll('.cart-count-text').forEach(badge => {
+                    badge.innerText = data.count;
+                });
+
+                // Open the Cart Slide-Over Drawer or proceed to ?route=checkout
+                setTimeout(() => {
+                    addToCartBtn.removeAttribute('disabled');
+                    addToCartBtn.innerHTML = originalBtnHtml;
+                    if (window.lucide) lucide.createIcons();
+
+                    const cartToggle = document.querySelector('.cart-toggle');
+                    if (cartToggle) {
+                        cartToggle.click();
+                    } else {
+                        window.location.href = '?route=checkout';
+                    }
+                }, 600);
             } else {
                 alert('Error adding custom batch to cart: ' + (data.error || 'Unknown error'));
+                addToCartBtn.removeAttribute('disabled');
+                addToCartBtn.innerHTML = originalBtnHtml;
+                if (window.lucide) lucide.createIcons();
             }
         })
         .catch(err => {
             console.error(err);
             alert('Failed to add custom batch to cart.');
+            addToCartBtn.removeAttribute('disabled');
+            addToCartBtn.innerHTML = originalBtnHtml;
+            if (window.lucide) lucide.createIcons();
         });
     });
 

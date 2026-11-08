@@ -1,10 +1,9 @@
 <?php
+require_once __DIR__ . '/../models/KreweRewardsManager.php';
 
 class AdminController extends Controller {
     public function index() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        $this->requireAdmin(); // Enforces administrative credential verification
 
         // Initialize orders if not set
         if (!isset($_SESSION['user']['order_history'])) {
@@ -222,6 +221,189 @@ class AdminController extends Controller {
             ['event' => 'loyalty_points_earned', 'customer' => 'Jeff Smith', 'product' => '+50 Points Awarded', 'source' => 'Gamification Engine', 'recId' => 'N/A', 'time' => '2 hours ago']
         ];
 
+        $inventory = Database::getBeers();
+
+        $kreweRewardsCatalogue = [];
+        $kreweRedemptions = [];
+        $kreweTransactions = [];
+        $kreweCustomerAccounts = [];
+
+        // Sync live orders, activity events, KPIs, and product sales from Google Cloud SQL PostgreSQL
+        try {
+            $pdo = Database::connect();
+
+            // Load Krewe Rewards & Loyalty Management datasets
+            $kreweRewardsCatalogue = KreweRewardsManager::getCatalogue(false);
+            $kreweRedemptions = KreweRewardsManager::getAllRedemptions();
+            $kreweTransactions = KreweRewardsManager::getAllTransactions(100);
+            $kreweCustomerAccounts = KreweRewardsManager::getAllCustomerPointAccounts();
+
+            // Sync gamification summary metrics with live PostgreSQL loyalty records
+            $stmtTotalEarned = $pdo->query("
+                SELECT COALESCE(SUM(lifetime_points_earned), 0),
+                       COALESCE(SUM(lifetime_points_redeemed), 0),
+                       (SELECT COUNT(*) FROM reward_redemptions WHERE status NOT IN ('Cancelled', 'Refunded'))
+                FROM user_points
+            ");
+            $loyaltyTotals = $stmtTotalEarned->fetch(PDO::FETCH_NUM);
+            if ($loyaltyTotals) {
+                $gamification['pointsAwarded'] = 42000 + (int)$loyaltyTotals[0];
+                $gamification['pointsRedeemed'] = 18000 + (int)$loyaltyTotals[1];
+                $gamification['rewardsClaimed'] = 90 + (int)$loyaltyTotals[2];
+            }
+
+            // 1. Live Orders + Customer Names + Items
+            $stmtOrders = $pdo->query("
+                SELECT o.*, u.name AS user_name, u.email AS user_email
+                FROM orders o
+                LEFT JOIN users u ON u.id = o.user_id
+                ORDER BY o.created_at DESC
+                LIMIT 25
+            ");
+            $dbOrders = $stmtOrders->fetchAll();
+
+            if (!empty($dbOrders)) {
+                $stmtOrderItems = $pdo->prepare("SELECT * FROM order_items WHERE order_id = :oid ORDER BY id ASC");
+                $liveOrders = [];
+                $liveRevenueSum = 0.0;
+                $pendingCount = 0;
+
+                foreach ($dbOrders as $ord) {
+                    $stmtOrderItems->execute(['oid' => $ord['id']]);
+                    $rawItems = $stmtOrderItems->fetchAll();
+                    $formattedItems = [];
+                    foreach ($rawItems as $ri) {
+                        $catalogItem = Database::getBeerById($ri['product_id']);
+                        $formattedItems[] = [
+                            'name'  => $ri['product_name'],
+                            'qty'   => (int)$ri['quantity'],
+                            'price' => (float)$ri['unit_price'],
+                            'image' => $catalogItem['image'] ?? '/public/images/soca_sorrel.jpg'
+                        ];
+                    }
+
+                    $custName = trim(($ord['recipient_first_name'] ?? '') . ' ' . ($ord['recipient_last_name'] ?? ''));
+                    if ($custName === '') {
+                        $custName = $ord['user_name'] ?: 'Krewe Member';
+                    }
+
+                    $ordTotal = (float)$ord['final_total'];
+                    $liveRevenueSum += $ordTotal;
+                    if (!in_array($ord['status'], ['Delivered', 'Cancelled'], true)) {
+                        $pendingCount++;
+                    }
+
+                    $liveOrders[] = [
+                        'id'             => $ord['id'],
+                        'customer'       => $custName,
+                        'email'          => !empty($ord['recipient_email']) ? $ord['recipient_email'] : ($ord['user_email'] ?? ''),
+                        'total'          => $ordTotal,
+                        'status'         => $ord['status'] ?? 'Order Placed',
+                        'date'           => date('M j, Y g:i A', strtotime($ord['created_at'] ?? 'now')),
+                        'delivery_type'  => !empty($ord['delivery_method']) ? $ord['delivery_method'] : 'delivery',
+                        'payment_method' => !empty($ord['payment_method']) ? $ord['payment_method'] : 'Card',
+                        'carrier'        => !empty($ord['carrier']) ? $ord['carrier'] : 'TT-Post Express Courier',
+                        'tracking'       => !empty($ord['tracking_number']) ? $ord['tracking_number'] : 'TT-POST-PENDING',
+                        'eta'            => !empty($ord['eta']) ? $ord['eta'] : '24-48 Hours',
+                        'pickup_code'    => 'PICKUP-' . substr($ord['id'], -4) . '-VIP',
+                        'location'       => 'Jeff Brewery Taproom',
+                        'address'        => trim(($ord['delivery_address'] ?? '') . ', ' . ($ord['delivery_city'] ?? 'Port of Spain')),
+                        'step'           => (int)($ord['delivery_step'] ?? 1),
+                        'items'          => $formattedItems
+                    ];
+                }
+
+                $userOrders = $liveOrders;
+
+                // Update KPIs with live DB order totals + baseline analytics
+                $baseRev = 23917.00;
+                $totalRevCombined = $baseRev + $liveRevenueSum;
+                $totalOrdersCombined = 39 + count($liveOrders);
+
+                $kpis['totalRevenue']['value'] = '$' . number_format($totalRevCombined, 2);
+                $kpis['activeOrders']['value'] = (string)$totalOrdersCombined;
+                $kpis['activeOrders']['change'] = $pendingCount . ' active in queue';
+
+                $salesAnalytics['periods']['7d']['revenue'] = round($totalRevCombined, 2);
+                $salesAnalytics['periods']['7d']['orders'] = $totalOrdersCombined;
+                $salesAnalytics['periods']['7d']['aov'] = round($totalRevCombined / max(1, $totalOrdersCombined), 2);
+            }
+
+            // 2. Live Krewe Points Total
+            $stmtPts = $pdo->query("SELECT COALESCE(SUM(points), 0) FROM krewe_profiles");
+            $totalKrewePts = (int)$stmtPts->fetchColumn();
+            if ($totalKrewePts > 0) {
+                $kpis['loyaltyPoints']['value'] = number_format(11050 + $totalKrewePts);
+            }
+
+            // 3. Live Low-Stock Inventory Alerts
+            $lowStockCount = 0;
+            foreach ($inventory as $b) {
+                if (($b['stock'] ?? 100) <= 25) {
+                    $lowStockCount++;
+                }
+            }
+            $kpis['inventoryAlerts']['value'] = (string)$lowStockCount;
+
+            // 4. Live Activity Events from PostgreSQL
+            $stmtEvents = $pdo->query("
+                SELECT ae.*, u.name AS user_name, u.email AS user_email
+                FROM activity_events ae
+                LEFT JOIN users u ON u.id = ae.user_id
+                ORDER BY ae.created_at DESC
+                LIMIT 15
+            ");
+            $dbEvents = $stmtEvents->fetchAll();
+            if (!empty($dbEvents)) {
+                $liveActivity = [];
+                $liveDataStream = [];
+                foreach ($dbEvents as $ev) {
+                    $evType = $ev['event_type'] ?? 'order';
+                    $iconMap = [
+                        'order'          => ['icon' => 'truck', 'badge' => 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'],
+                        'purchase'       => ['icon' => 'shopping-bag', 'badge' => 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'],
+                        'pickup'         => ['icon' => 'package-check', 'badge' => 'bg-amber-500/10 text-amber-400 border-amber-500/20'],
+                        'login'          => ['icon' => 'log-in', 'badge' => 'bg-blue-500/10 text-blue-400 border-blue-500/20'],
+                        'craft'          => ['icon' => 'flask-conical', 'badge' => 'bg-teal-500/10 text-teal-400 border-teal-500/20'],
+                        'points'         => ['icon' => 'coins', 'badge' => 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'],
+                        'wishlist'       => ['icon' => 'heart', 'badge' => 'bg-red-500/10 text-red-400 border-red-500/20'],
+                        'chatbot'        => ['icon' => 'message-square', 'badge' => 'bg-purple-500/10 text-purple-400 border-purple-500/20'],
+                        'recommendation' => ['icon' => 'sparkles', 'badge' => 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'],
+                    ];
+                    $meta = $iconMap[$evType] ?? $iconMap['order'];
+                    $timeStr = date('M j, g:i A', strtotime($ev['created_at'] ?? 'now'));
+                    $custLabel = !empty($ev['customer_name']) ? $ev['customer_name'] : (!empty($ev['user_name']) ? $ev['user_name'] : 'Jeff Smith');
+                    $descLabel = !empty($ev['description']) ? $ev['description'] : 'Customer Action';
+                    $amtLabel = $ev['amount'] ?? '';
+
+                    $liveActivity[] = [
+                        'user'   => $custLabel,
+                        'email'  => !empty($ev['user_email']) ? $ev['user_email'] : 'jeff.smith@jeffbrewery.com',
+                        'action' => $descLabel,
+                        'type'   => $evType === 'purchase' ? 'order' : $evType,
+                        'amount' => $amtLabel,
+                        'time'   => $timeStr,
+                        'icon'   => $meta['icon'],
+                        'badge'  => $meta['badge'],
+                        'detail' => !empty($ev['source_component']) ? $ev['source_component'] : 'Live SQL Event'
+                    ];
+
+                    $liveDataStream[] = [
+                        'event'    => $evType,
+                        'customer' => $custLabel,
+                        'product'  => $descLabel . ($amtLabel ? ' (' . $amtLabel . ')' : ''),
+                        'source'   => !empty($ev['source_component']) ? $ev['source_component'] : 'Checkout Flow',
+                        'recId'    => !empty($ev['rec_id']) ? $ev['rec_id'] : 'LIVE-SQL',
+                        'time'     => $timeStr
+                    ];
+                }
+                $customerActivity = array_merge($liveActivity, $customerActivity);
+                $dataEvents = array_merge($liveDataStream, $dataEvents);
+            }
+        } catch (Exception $e) {
+            error_log("AdminController PostgreSQL sync fallback: " . $e->getMessage());
+        }
+
         $data = [
             'kpis' => $kpis,
             'recentOrders' => $userOrders,
@@ -233,53 +415,182 @@ class AdminController extends Controller {
             'chatbotAnalytics' => $chatbotAnalytics,
             'gamification' => $gamification,
             'dataEvents' => $dataEvents,
-            'inventory' => Database::getBeers()
+            'inventory' => $inventory,
+            'kreweRewardsCatalogue' => $kreweRewardsCatalogue,
+            'kreweRedemptions' => $kreweRedemptions,
+            'kreweTransactions' => $kreweTransactions,
+            'kreweCustomerAccounts' => $kreweCustomerAccounts
         ];
 
         $this->render('admin/index', $data);
     }
 
     public function updateOrderStatus() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        $this->requireAdmin();
 
         $input = json_decode(file_get_contents('php://input'), true);
         $orderId = $input['orderId'] ?? null;
         $newStatus = $input['status'] ?? null;
 
         if ($orderId && $newStatus) {
+            // Normalize status to match PostgreSQL CHECK constraint
+            if ($newStatus === 'Ready for Collection') {
+                $newStatus = 'Ready for Brewery Collection';
+            } elseif ($newStatus === 'Picked Up') {
+                $newStatus = 'Delivered';
+            }
+
+            $step = 1;
+            if ($newStatus === 'Brewing & Bottling') {
+                $step = 2;
+            } elseif ($newStatus === 'Ready for Brewery Collection' || $newStatus === 'Out for Delivery') {
+                $step = 3;
+            } elseif ($newStatus === 'Delivered' || $newStatus === 'Cancelled') {
+                $step = 4;
+            }
+
+            // Persist to PostgreSQL `orders` table
+            $pointsReversal = null;
+            try {
+                $pdo = Database::connect();
+                $stmt = $pdo->prepare("
+                    UPDATE orders
+                    SET status = :status, delivery_step = :step, updated_at = NOW()
+                    WHERE id = :id
+                ");
+                $stmt->execute([
+                    'status' => $newStatus,
+                    'step'   => $step,
+                    'id'     => $orderId
+                ]);
+
+                // Automatically reverse purchase points if order is Cancelled
+                if ($newStatus === 'Cancelled') {
+                    $pointsReversal = KreweRewardsManager::reverseOrderPointsOnCancel(
+                        $orderId,
+                        $_SESSION['user_id'] ?? null
+                    );
+                }
+            } catch (Exception $e) {
+                error_log("AdminController::updateOrderStatus DB error: " . $e->getMessage());
+            }
+
             if (isset($_SESSION['user']['order_history'])) {
                 foreach ($_SESSION['user']['order_history'] as &$ord) {
                     if ($ord['id'] === $orderId) {
                         $ord['status'] = $newStatus;
-                        if ($newStatus === 'Ready for Brewery Collection' || $newStatus === 'Ready for Collection') {
-                            $ord['step'] = 3;
-                            $ord['delivery_type'] = 'pickup';
-                            $ord['pickup_code'] = 'PICKUP-' . rand(1000, 9999) . '-VIP';
-                            $ord['location'] = 'Jeff Brewery Taproom & Brewpub';
-                            $ord['pickup_address'] = 'Estate Road 4, Couva Industrial Estate, Trinidad';
-                            $ord['hours'] = 'Mon - Sat: 10:00 AM - 9:00 PM';
-                        } elseif ($newStatus === 'Out for Delivery') {
-                            $ord['step'] = 3;
-                            $ord['delivery_type'] = 'delivery';
-                            $ord['carrier'] = 'TT-Post Express Courier';
-                            $ord['eta'] = 'Today by 4:00 PM';
-                        } elseif ($newStatus === 'Delivered' || $newStatus === 'Picked Up') {
-                            $ord['step'] = 4;
-                        } elseif ($newStatus === 'Brewing & Bottling') {
-                            $ord['step'] = 2;
-                        } elseif ($newStatus === 'Order Placed') {
-                            $ord['step'] = 1;
-                        }
+                        $ord['step'] = $step;
                         break;
                     }
                 }
             }
-            $this->json(['success' => true, 'orderId' => $orderId, 'newStatus' => $newStatus]);
+            $this->json([
+                'success' => true,
+                'orderId' => $orderId,
+                'newStatus' => $newStatus,
+                'pointsReversal' => $pointsReversal
+            ]);
         } else {
             $this->json(['success' => false, 'error' => 'Invalid order data'], 400);
         }
+    }
+
+    /**
+     * POST ?route=admin/saveReward
+     * Create or update a Krewe Reward in PostgreSQL.
+     */
+    public function saveReward() {
+        $this->requireAdmin();
+        $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $rewardId = !empty($input['id']) ? (int)$input['id'] : null;
+        $result = KreweRewardsManager::saveReward($input, $rewardId);
+        $this->json($result, $result['success'] ? 200 : 400);
+    }
+
+    /**
+     * POST ?route=admin/toggleRewardStatus
+     * Activate or deactivate a Krewe Reward in PostgreSQL.
+     */
+    public function toggleRewardStatus() {
+        $this->requireAdmin();
+        $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $id = (int)($input['id'] ?? 0);
+        $isActive = !empty($input['is_active']);
+
+        if ($id <= 0) {
+            $this->json(['success' => false, 'error' => 'Reward ID is required.'], 400);
+            return;
+        }
+
+        try {
+            $pdo = Database::connect();
+            $stmt = $pdo->prepare("
+                UPDATE rewards
+                SET is_active = :active,
+                    availability_status = CASE
+                        WHEN :active = FALSE THEN 'Unavailable'
+                        WHEN stock_quantity IS NOT NULL AND stock_quantity <= 0 THEN 'Out of Stock'
+                        WHEN stock_quantity IS NOT NULL AND stock_quantity <= 10 THEN 'Low Stock'
+                        ELSE 'Available'
+                    END,
+                    updated_at = NOW()
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                'active' => $isActive ? 'true' : 'false',
+                'id'     => $id
+            ]);
+            $this->json(['success' => true, 'id' => $id, 'is_active' => $isActive]);
+        } catch (Exception $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * POST ?route=admin/updateRedemptionStatus
+     * Approve, mark Ready for Collection, Fulfil, Cancel, or Refund a customer redemption.
+     */
+    public function updateRedemptionStatus() {
+        $this->requireAdmin();
+        $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $redemptionId = (int)($input['redemption_id'] ?? 0);
+        $newStatus = trim($input['status'] ?? '');
+        $notes = trim($input['notes'] ?? '');
+
+        if ($redemptionId <= 0 || $newStatus === '') {
+            $this->json(['success' => false, 'error' => 'Redemption ID and status are required.'], 400);
+            return;
+        }
+
+        $result = KreweRewardsManager::updateRedemptionStatus(
+            $redemptionId,
+            $newStatus,
+            $_SESSION['user_id'] ?? 'usr_admin_01',
+            $notes
+        );
+        $this->json($result, $result['success'] ? 200 : 400);
+    }
+
+    /**
+     * POST ?route=admin/adjustCustomerPoints
+     * Adjust a customer's Krewe points balance with a mandatory reason & audit trail.
+     */
+    public function adjustCustomerPoints() {
+        $this->requireAdmin();
+        $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $targetUserId = trim($input['user_id'] ?? '');
+        $pointsDelta = (int)($input['points_delta'] ?? 0);
+        $reason = trim($input['reason'] ?? '');
+        $txType = trim($input['transaction_type'] ?? 'admin_adjustment');
+
+        $result = KreweRewardsManager::adminAdjustPoints(
+            $targetUserId,
+            $pointsDelta,
+            $txType,
+            $reason,
+            $_SESSION['user_id'] ?? 'usr_admin_01'
+        );
+        $this->json($result, $result['success'] ? 200 : 400);
     }
 
     public function addProduct() {
@@ -324,6 +635,34 @@ class AdminController extends Controller {
             'reviews' => []
         ];
 
+        try {
+            $pdo = Database::connect();
+            $stmt = $pdo->prepare("
+                INSERT INTO beers (id, name, tagline, style, abv, ibu, price, stock, max_stock, description, availability, image_url)
+                VALUES (:id, :name, :tagline, :style, :abv, :ibu, :price, :stock, :max_stock, :desc, :avail, :img)
+                ON CONFLICT (id) DO UPDATE SET
+                    price = EXCLUDED.price,
+                    stock = EXCLUDED.stock,
+                    max_stock = EXCLUDED.max_stock
+            ");
+            $stmt->execute([
+                'id'        => $id,
+                'name'      => $name,
+                'tagline'   => 'Handcrafted Trinbagonian brew.',
+                'style'     => strtoupper($style),
+                'abv'       => $abv,
+                'ibu'       => $ibu,
+                'price'     => $price,
+                'stock'     => $stock,
+                'max_stock' => $maxStock,
+                'desc'      => $description,
+                'avail'     => in_array($availability, ['CORE', 'SEASONAL', 'LIMITED', 'TAPROOM ONLY']) ? $availability : 'CORE',
+                'img'       => $image
+            ]);
+        } catch (Exception $e) {
+            error_log("AdminController::addProduct DB error: " . $e->getMessage());
+        }
+
         if (!isset($_SESSION['beers_custom'])) {
             $_SESSION['beers_custom'] = [];
         }
@@ -355,6 +694,30 @@ class AdminController extends Controller {
             if (isset($input[$k])) {
                 $updates[$k] = $input[$k];
             }
+        }
+
+        // Persist stock/price/abv/ibu updates to PostgreSQL `beers` table
+        try {
+            $pdo = Database::connect();
+            $setClauses = [];
+            $params = ['id' => $id];
+            if (isset($updates['price'])) { $setClauses[] = "price = :price"; $params['price'] = (float)$updates['price']; }
+            if (isset($updates['stock'])) { $setClauses[] = "stock = :stock"; $params['stock'] = (int)$updates['stock']; }
+            if (isset($updates['max_stock'])) { $setClauses[] = "max_stock = :max_stock"; $params['max_stock'] = (int)$updates['max_stock']; }
+            if (isset($updates['abv'])) { $setClauses[] = "abv = :abv"; $params['abv'] = (float)$updates['abv']; }
+            if (isset($updates['ibu'])) { $setClauses[] = "ibu = :ibu"; $params['ibu'] = (int)$updates['ibu']; }
+            if (isset($updates['style'])) { $setClauses[] = "style = :style"; $params['style'] = strtoupper((string)$updates['style']); }
+            if (isset($updates['availability']) && in_array($updates['availability'], ['CORE', 'SEASONAL', 'LIMITED', 'TAPROOM ONLY'])) {
+                $setClauses[] = "availability = :avail";
+                $params['avail'] = $updates['availability'];
+            }
+            if (!empty($setClauses)) {
+                $sql = "UPDATE beers SET " . implode(', ', $setClauses) . ", updated_at = NOW() WHERE id = :id";
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute($params);
+            }
+        } catch (Exception $e) {
+            error_log("AdminController::updateProduct DB error: " . $e->getMessage());
         }
 
         $_SESSION['beers_data_overrides'][$id] = array_merge(

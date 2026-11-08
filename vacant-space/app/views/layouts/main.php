@@ -92,7 +92,9 @@ if (isset($_SESSION['cart'])) {
     }
 }
 $userPoints = $_SESSION['user']['points'] ?? 0;
-$authRole = $_SESSION['auth_role'] ?? (isset($_SESSION['user']) ? 'customer' : 'guest');
+$isLoggedIn = !empty($_SESSION['user_id']) || !empty($_SESSION['auth_role']);
+$authRole = $_SESSION['auth_role'] ?? 'guest';
+$loggedInName = $_SESSION['user_name'] ?? ($_SESSION['user']['name'] ?? 'Krewe Member');
 
 $navLinks = [
     ['name' => 'Home', 'path' => '?route=home', 'route' => 'home'],
@@ -232,12 +234,13 @@ $navLinks = [
                 <?php if ($authRole === 'admin'): ?>
                     <a href="?route=admin" class="hidden sm:flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-300 px-2.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider hover:bg-amber-500/20 transition">
                         <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-400"></i>
-                        <span>Admin</span>
+                        <span><?= htmlspecialchars($loggedInName) ?> (Admin)</span>
                     </a>
-                    <a href="?route=auth/logout" class="hidden sm:flex text-neutral-400 hover:text-red-400 text-[10px] font-bold uppercase tracking-wider transition" title="Logout">
-                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <a href="?route=auth/logout" class="hidden sm:flex items-center gap-1 text-neutral-400 hover:text-red-400 border border-neutral-800 hover:border-red-500/40 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition" title="Logout">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Logout</span>
                     </a>
-                <?php else: ?>
+                <?php elseif ($isLoggedIn): ?>
                     <!-- Gamification Points (hidden on tiny screens) -->
                     <a href="?route=profile" class="hidden md:flex flex-col items-end cursor-pointer" title="Krewe Points">
                         <span class="text-[8px] font-bold text-neutral-500 uppercase tracking-wider">Level</span>
@@ -246,11 +249,19 @@ $navLinks = [
                         </div>
                     </a>
 
-                    <!-- Profile icon -->
-                    <a href="?route=profile" class="hidden sm:flex p-1.5 rounded-full text-neutral-400 hover:text-[var(--gold)] transition-colors" title="Customer Profile">
-                        <i data-lucide="user" class="h-4.5 w-4.5"></i>
+                    <!-- Logged-in Customer Pill -->
+                    <a href="?route=profile" class="hidden sm:flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-500/20 transition" title="Logged in as <?= htmlspecialchars($loggedInName) ?>">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span><?= htmlspecialchars($loggedInName) ?></span>
                     </a>
 
+                    <!-- Logout Button -->
+                    <a href="?route=auth/logout" class="hidden sm:flex items-center gap-1 text-neutral-400 hover:text-red-400 border border-neutral-800 hover:border-red-500/40 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition" title="Logout">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Logout</span>
+                    </a>
+                <?php else: ?>
+                    <!-- Guest Login Button -->
                     <a href="?route=auth/login" class="hidden sm:flex text-[10px] font-bold uppercase text-[var(--gold)] border border-[var(--gold)]/40 px-2.5 py-1 rounded-full hover:bg-[var(--gold)] hover:text-black transition">
                         Login
                     </a>
@@ -382,7 +393,17 @@ $navLinks = [
                     <?php if ($authRole === 'admin'): ?>
                         <div class="flex gap-2 pt-2">
                             <a href="?route=admin" onclick="closeMobileSidebar()" class="flex-1 text-center py-2.5 bg-amber-500/20 border border-amber-500/40 text-amber-300 rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-amber-500/30 transition">Admin Portal</a>
-                            <a href="?route=auth/logout" class="py-2.5 px-3 bg-neutral-800 text-neutral-400 hover:text-red-400 rounded-lg text-xs font-bold transition flex items-center justify-center"><i data-lucide="log-out" class="w-4 h-4"></i></a>
+                            <a href="?route=auth/logout" class="py-2.5 px-3 bg-neutral-800 text-neutral-400 hover:text-red-400 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1"><i data-lucide="log-out" class="w-4 h-4"></i> Logout</a>
+                        </div>
+                    <?php elseif ($isLoggedIn): ?>
+                        <div class="flex gap-2 pt-2">
+                            <a href="?route=profile" onclick="closeMobileSidebar()" class="flex-1 flex items-center justify-center gap-2 py-2.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-bold uppercase tracking-wider">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <span><?= htmlspecialchars($loggedInName) ?></span>
+                            </a>
+                            <a href="?route=auth/logout" class="py-2.5 px-3 bg-neutral-800 text-neutral-400 hover:text-red-400 rounded-lg text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1">
+                                <i data-lucide="log-out" class="w-4 h-4"></i> Logout
+                            </a>
                         </div>
                     <?php else: ?>
                         <div class="pt-2">

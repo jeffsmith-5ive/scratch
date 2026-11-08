@@ -1,6 +1,8 @@
 <?php
 $role = $role ?? 'customer';
 $isAdmin = $role === 'admin';
+$flashMessage = $_SESSION['flash_message'] ?? null;
+unset($_SESSION['flash_message']);
 ?>
 
 <div class="min-h-[80vh] bg-[#0A0A0A] flex items-center justify-center px-4 py-12 animate-fade-in">
@@ -30,58 +32,49 @@ $isAdmin = $role === 'admin';
             </a>
         </div>
 
-        <!-- Quick Demo One-Click Login Buttons -->
-        <div class="bg-black/40 p-4 rounded-2xl border border-white/10 space-y-3">
-            <p class="text-[10px] uppercase font-bold text-neutral-400 tracking-wider text-center flex items-center justify-center gap-1">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--gold)] animate-pulse"></i> Instant Demo Testing Logins
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <form action="?route=auth/login" method="POST">
-                    <input type="hidden" name="role" value="customer">
-                    <input type="hidden" name="email" value="jeff.smith@jeffbrewery.com">
-                    <input type="hidden" name="password" value="customer123">
-                    <button type="submit" class="w-full bg-neutral-900 hover:bg-neutral-800 text-white border border-white/10 py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition group shadow">
-                        <i data-lucide="user" class="w-4 h-4 text-emerald-400 group-hover:scale-110 transition"></i> Customer
-                    </button>
-                </form>
-
-                <form action="?route=auth/login" method="POST">
-                    <input type="hidden" name="role" value="admin">
-                    <input type="hidden" name="email" value="admin@jeffbrewery.com">
-                    <input type="hidden" name="password" value="admin123">
-                    <button type="submit" class="w-full bg-neutral-900 hover:bg-neutral-800 text-white border border-white/10 py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition group shadow">
-                        <i data-lucide="shield-check" class="w-4 h-4 text-amber-400 group-hover:scale-110 transition"></i> Admin
-                    </button>
-                </form>
+        <!-- Flash / Error Messages -->
+        <?php if (!empty($flashMessage)): ?>
+            <div class="bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-medium px-4 py-3 rounded-xl flex items-center gap-2">
+                <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                <span><?= htmlspecialchars($flashMessage) ?></span>
             </div>
-        </div>
+        <?php endif; ?>
 
-        <!-- Standard Form -->
+        <?php if (!empty($error)): ?>
+            <div class="bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-medium px-4 py-3 rounded-xl flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0"></i>
+                <span><?= htmlspecialchars($error) ?></span>
+            </div>
+        <?php endif; ?>
+
+        <!-- Clean Login Form -->
         <form action="?route=auth/login" method="POST" class="space-y-5">
             <input type="hidden" name="role" value="<?= htmlspecialchars($role) ?>">
 
-            <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-2">Email Address</label>
+            <div class="form-group">
+                <label for="email" class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-2">Email Address</label>
                 <div class="relative">
                     <i data-lucide="mail" class="w-5 h-5 absolute left-3.5 top-3.5 text-neutral-500"></i>
                     <input 
                         type="email" 
+                        id="email"
                         name="email" 
-                        value="<?= $isAdmin ? 'admin@jeffbrewery.com' : 'jeff.smith@jeffbrewery.com' ?>" 
+                        placeholder="name@example.com" 
                         required 
                         class="w-full bg-black/60 border border-white/15 rounded-xl pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-[var(--gold)] transition"
                     >
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-2">Password</label>
+            <div class="form-group">
+                <label for="password" class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-2">Password</label>
                 <div class="relative">
                     <i data-lucide="lock" class="w-5 h-5 absolute left-3.5 top-3.5 text-neutral-500"></i>
                     <input 
                         type="password" 
+                        id="password"
                         name="password" 
-                        value="password123" 
+                        placeholder="••••••••" 
                         required 
                         class="w-full bg-black/60 border border-white/15 rounded-xl pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-[var(--gold)] transition"
                     >

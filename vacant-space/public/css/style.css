@@ -226,3 +226,114 @@ iframe {
     height: 450px !important;
   }
 }
+
+/* ==========================================================================
+   Unified Checkout Payment Container & Vaulted Methods (University Showcase)
+   ========================================================================== */
+.unified-payment-container {
+  background: #ffffff;
+  border: 1px solid #E8E2D5;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(17, 17, 17, 0.04);
+}
+
+.express-wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .express-wallet-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.wallet-pay-btn {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1.5px solid transparent;
+}
+
+.wallet-pay-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.wallet-pay-btn.active-wallet {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.wallet-apple {
+  background: #000000;
+  color: #ffffff;
+}
+
+.wallet-google {
+  background: #ffffff;
+  color: #1f2937;
+  border-color: #d1d5db;
+}
+
+.wallet-paypal {
+  background: #FFC439;
+  color: #003087;
+}
+
+.wallet-wipay {
+  background: linear-gradient(135deg, #00695C 0%, #004D40 100%);
+  color: #ffffff;
+}
+
+.unified-card-box {
+  background: #FAF7F0;
+  border: 1.5px solid #DDD6C8;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.unified-card-box:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212, 160, 23, 0.15);
+}
+
+.unified-card-row-top {
+  border-bottom: 1px solid #E8E2D5;
+  background: #ffffff;
+}
+
+.unified-card-row-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #ffffff;
+}
+
+.unified-card-row-split > div:first-child {
+  border-right: 1px solid #E8E2D5;
+}
+
+.vault-selector-pill {
+  border: 1.5px solid #E8E2D5;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #FFFDF9;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.vault-selector-pill:hover,
+.vault-selector-pill.selected {
+  border-color: var(--gold);
+  background: #FFF9EE;
+}

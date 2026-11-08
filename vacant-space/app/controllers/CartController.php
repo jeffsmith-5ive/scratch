@@ -3,9 +3,8 @@
 class CartController extends Controller {
 
     public function checkout() {
-        $this->render('cart/checkout', [
-            'cart' => $_SESSION['cart']
-        ]);
+        header('Location: ?route=checkout');
+        exit;
     }
 
     // AJAX Endpoint: GET /?route=cart/get
@@ -25,7 +24,8 @@ class CartController extends Controller {
                     'price' => $beer['price'],
                     'qty' => $qty,
                     'image' => $beer['image'],
-                    'totalPrice' => number_format($total, 2)
+                    'totalPrice' => number_format($total, 2),
+                    'custom_metadata' => $_SESSION['cart_metadata'][$id] ?? ($beer['custom_metadata'] ?? null)
                 ];
             }
         }
@@ -39,9 +39,24 @@ class CartController extends Controller {
 
     // AJAX Endpoint: POST /?route=cart/add
     public function add() {
-        $input = json_decode(file_get_contents('php://input'), true);
+        $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
         $id = $input['id'] ?? null;
-        $qty = $input['qty'] ?? 1;
+        $qty = max(1, (int)($input['qty'] ?? 1));
+        $customMetadata = $input['custom_metadata'] ?? null;
+
+        if ($id && is_array($customMetadata)) {
+            if (!isset($_SESSION['cart_metadata']) || !is_array($_SESSION['cart_metadata'])) {
+                $_SESSION['cart_metadata'] = [];
+            }
+            $_SESSION['cart_metadata'][$id] = [
+                'amount'            => isset($customMetadata['amount']) ? (float)$customMetadata['amount'] : 50.0,
+                'to_name'           => trim((string)($customMetadata['to_name'] ?? '')),
+                'to_email'          => trim((string)($customMetadata['to_email'] ?? '')),
+                'from_name'         => trim((string)($customMetadata['from_name'] ?? '')),
+                'message'           => trim((string)($customMetadata['message'] ?? '')),
+                'custom_image_blob' => $customMetadata['custom_image_blob'] ?? null
+            ];
+        }
 
         if ($id && Database::getBeerById($id)) {
             if (isset($_SESSION['cart'][$id])) {
@@ -49,7 +64,11 @@ class CartController extends Controller {
             } else {
                 $_SESSION['cart'][$id] = $qty;
             }
-            $this->json(['success' => true, 'count' => array_sum($_SESSION['cart'])]);
+            $this->json([
+                'success' => true,
+                'count' => array_sum($_SESSION['cart']),
+                'custom_metadata' => $_SESSION['cart_metadata'][$id] ?? null
+            ]);
         } else {
             $this->json(['success' => false, 'error' => 'Invalid item'], 400);
         }
@@ -62,6 +81,7 @@ class CartController extends Controller {
 
         if ($id && isset($_SESSION['cart'][$id])) {
             unset($_SESSION['cart'][$id]);
+            unset($_SESSION['cart_metadata'][$id]);
             $this->json(['success' => true, 'count' => array_sum($_SESSION['cart'])]);
         } else {
             $this->json(['success' => false, 'error' => 'Item not in cart'], 400);
@@ -81,6 +101,7 @@ class CartController extends Controller {
             } else {
                 // If qty is 0, remove it
                 unset($_SESSION['cart'][$id]);
+                unset($_SESSION['cart_metadata'][$id]);
                 $this->json(['success' => true, 'count' => array_sum($_SESSION['cart'])]);
             }
         } else {
@@ -93,6 +114,7 @@ class CartController extends Controller {
         // Here we could calculate points earned before clearing if this was a purchase
         // But gamification hook will handle points differently 
         $_SESSION['cart'] = [];
+        $_SESSION['cart_metadata'] = [];
         $this->json(['success' => true, 'count' => 0]);
     }
 }

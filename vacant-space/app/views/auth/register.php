@@ -31,6 +31,12 @@ $isAdmin = $role === 'admin';
         </div>
 
         <!-- Registration Form -->
+        <?php if (!empty($error)): ?>
+            <div class="bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-medium px-4 py-3 rounded-xl flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0"></i>
+                <span><?= htmlspecialchars($error) ?></span>
+            </div>
+        <?php endif; ?>
         <form action="?route=auth/register" method="POST" class="space-y-5">
             <input type="hidden" name="role" value="<?= htmlspecialchars($role) ?>">
 

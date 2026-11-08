@@ -1,10 +1,20 @@
 <?php
 $user = $user ?? [];
 $wishlistItems = $wishlistItems ?? [];
+$savedAddresses = $savedAddresses ?? [];
+$savedCards = $savedCards ?? [];
+$kreweAccount = $kreweAccount ?? [];
+$kreweCatalogue = $kreweCatalogue ?? [];
+$kreweRedemptions = $kreweRedemptions ?? [];
+$kreweTransactions = $kreweTransactions ?? [];
 $flashMessage = $flashMessage ?? null;
+$activeTab = $activeTab ?? 'orders';
 
-$userPoints = $user['points'] ?? 0;
-$nextRankPoints = $user['next_rank_points'] ?? 2000;
+$userPoints = (int)($kreweAccount['available_points'] ?? ($user['points'] ?? 0));
+$lifetimeEarned = (int)($kreweAccount['lifetime_points_earned'] ?? max($userPoints, 100));
+$lifetimeRedeemed = (int)($kreweAccount['lifetime_points_redeemed'] ?? 0);
+$rewardsRedeemedCount = (int)($kreweRedemptions ? count(array_filter($kreweRedemptions, fn($r) => !in_array($r['status'] ?? '', ['Cancelled', 'Refunded'], true))) : ($kreweAccount['rewards_redeemed_count'] ?? 0));
+$nextRankPoints = max(1, (int)($user['next_rank_points'] ?? 2000));
 $progressPercent = min(100, max(0, round(($userPoints / $nextRankPoints) * 100)));
 ?>
 
@@ -163,6 +173,14 @@ $progressPercent = min(100, max(0, round(($userPoints / $nextRankPoints) * 100))
                 <i data-lucide="shopping-bag" class="w-4 h-4 text-[var(--gold)]"></i>
                 Order History (<?= count($user['order_history'] ?? []) ?>)
             </button>
+            <button onclick="switchTab('krewe')" id="tab-btn-krewe" class="profile-tab-btn px-6 py-3 font-oswald uppercase tracking-wider text-sm font-bold rounded-t-xl transition flex items-center gap-2 text-neutral-400 hover:text-white border-b-2 border-transparent">
+                <i data-lucide="crown" class="w-4 h-4 text-[var(--gold)]"></i>
+                My Krewe / My Rewards (<?= count($kreweRedemptions) ?>)
+            </button>
+            <button onclick="switchTab('vault')" id="tab-btn-vault" class="profile-tab-btn px-6 py-3 font-oswald uppercase tracking-wider text-sm font-bold rounded-t-xl transition flex items-center gap-2 text-neutral-400 hover:text-white border-b-2 border-transparent">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                Vault & Address Book (<?= count($savedAddresses) + count($savedCards) ?>)
+            </button>
             <button onclick="switchTab('recipes')" id="tab-btn-recipes" class="profile-tab-btn px-6 py-3 font-oswald uppercase tracking-wider text-sm font-bold rounded-t-xl transition flex items-center gap-2 text-neutral-400 hover:text-white border-b-2 border-transparent">
                 <i data-lucide="flask-conical" class="w-4 h-4 text-teal-400"></i>
                 Brew Lab Recipes (<?= count($user['saved_recipes'] ?? []) ?>)
@@ -235,9 +253,15 @@ $progressPercent = min(100, max(0, round(($userPoints / $nextRankPoints) * 100))
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="text-right sm:border-l sm:border-white/10 sm:pl-6">
-                                        <p class="text-xs text-neutral-400 uppercase tracking-widest font-semibold">Total Amount</p>
-                                        <p class="text-3xl font-oswald font-bold text-[var(--gold)]">$<?= number_format($order['total'], 2) ?></p>
+                                    <div class="text-right sm:border-l sm:border-white/10 sm:pl-6 flex flex-col items-end gap-2">
+                                        <div>
+                                            <p class="text-xs text-neutral-400 uppercase tracking-widest font-semibold">Total Amount</p>
+                                            <p class="text-3xl font-oswald font-bold text-[var(--gold)]">$<?= number_format($order['total'], 2) ?></p>
+                                        </div>
+                                        <a href="?route=checkout&order_id=<?= urlencode($order['id']) ?>" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-[var(--gold)] hover:text-black text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border border-white/15 transition">
+                                            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                            View / Print Invoice
+                                        </a>
                                     </div>
                                 </div>
 
@@ -594,6 +618,499 @@ $progressPercent = min(100, max(0, round(($userPoints / $nextRankPoints) * 100))
                 </form>
             </div>
 
+            <!-- Tab 6: Address Book & Vaulted Payment Cards -->
+            <div id="tab-content-vault" class="profile-tab-content hidden space-y-10">
+                <!-- Section A: Vaulted Payment Cards -->
+                <div class="space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                        <div>
+                            <h2 class="text-2xl font-oswald font-bold uppercase tracking-wide text-white border-l-4 border-emerald-500 pl-3 flex items-center gap-2">
+                                Vaulted Payment Cards
+                                <span class="bg-emerald-950/80 text-emerald-400 border border-emerald-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-sans uppercase tracking-widest">PCI Tokenized</span>
+                            </h2>
+                            <p class="text-xs text-neutral-400 mt-1">Raw card numbers are never stored in Google Cloud SQL—only the masked last 4 digits (<code class="text-amber-300">•••• •••• •••• 4242</code>) and a gateway vault token.</p>
+                        </div>
+                        <button type="button" onclick="document.getElementById('new-card-form-box').classList.toggle('hidden')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase px-4 py-2.5 rounded-xl transition text-xs flex items-center gap-2 shrink-0">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Vault New Card
+                        </button>
+                    </div>
+
+                    <!-- Add New Card Form (Collapsible) -->
+                    <div id="new-card-form-box" class="hidden bg-black/70 border border-emerald-500/30 rounded-2xl p-6 space-y-4 shadow-xl">
+                        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                            <h3 class="text-base font-oswald font-bold uppercase text-emerald-400 flex items-center gap-2">
+                                <i data-lucide="lock" class="w-4 h-4"></i> Tokenize & Save Card for Testing
+                            </h3>
+                            <span class="text-[11px] text-neutral-400">Automatically masks to •••• •••• •••• XXXX</span>
+                        </div>
+                        <form action="?route=profile/saveCard" method="POST" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Cardholder Name</label>
+                                    <input type="text" name="cardholder_name" value="<?= htmlspecialchars($user['name'] ?? '') ?>" required placeholder="e.g. Jeff Smith" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Card Number (Test Number)</label>
+                                    <input type="text" name="card_number" required placeholder="4242 •••• •••• 4242" maxlength="23" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-emerald-400">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Expiry Date (MM/YY)</label>
+                                    <input type="text" name="expiry_date" required placeholder="08/28" maxlength="7" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-emerald-400">
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between pt-2">
+                                <label class="inline-flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
+                                    <input type="checkbox" name="is_default" value="1" checked class="accent-emerald-500 w-4 h-4 rounded">
+                                    Set as default checkout card
+                                </label>
+                                <div class="flex items-center gap-3">
+                                    <button type="button" onclick="document.getElementById('new-card-form-box').classList.add('hidden')" class="text-xs text-neutral-400 hover:text-white uppercase font-bold">Cancel</button>
+                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase px-6 py-2.5 rounded-xl text-xs tracking-wider shadow">
+                                        Mask & Vault Card
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Cards Grid -->
+                    <?php if (empty($savedCards)): ?>
+                        <div class="text-center py-10 bg-black/40 border border-white/10 rounded-2xl">
+                            <i data-lucide="credit-card" class="w-12 h-12 text-neutral-600 mx-auto mb-3"></i>
+                            <h3 class="text-lg font-oswald font-bold text-white uppercase">No Vaulted Cards Yet</h3>
+                            <p class="text-neutral-400 text-xs mt-1">Vault a test card above or check "Vault this card" during checkout.</p>
+                        </div>
+                    <?php else: ?>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <?php foreach ($savedCards as $card): ?>
+                                <div class="bg-gradient-to-br from-neutral-900 via-[#181818] to-black border <?= !empty($card['is_default']) ? 'border-[var(--gold)]/60' : 'border-white/15' ?> rounded-2xl p-6 relative overflow-hidden shadow-2xl flex flex-col justify-between min-h-[190px]">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-2">
+                                            <span class="bg-white/10 text-white text-xs font-oswald font-bold uppercase px-3 py-1 rounded-lg border border-white/10 tracking-wider">
+                                                <?= htmlspecialchars($card['card_brand'] ?? 'Visa') ?>
+                                            </span>
+                                            <?php if (!empty($card['is_default'])): ?>
+                                                <span class="bg-[var(--gold)] text-black text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">Default</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <form action="?route=profile/deleteCard" method="POST" onsubmit="return confirm('Remove this vaulted card?')">
+                                            <input type="hidden" name="card_id" value="<?= (int)$card['id'] ?>">
+                                            <button type="submit" class="text-neutral-500 hover:text-red-400 transition p-1" title="Remove Vaulted Card">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+
+                                    <div class="my-4">
+                                        <p class="text-2xl font-mono font-bold tracking-widest text-[var(--gold)]">
+                                            <?= htmlspecialchars($card['masked_number'] ?? ('•••• •••• •••• ' . ($card['last4'] ?? '4242'))) ?>
+                                        </p>
+                                        <p class="text-[11px] font-mono text-emerald-400/90 mt-1 flex items-center gap-1.5">
+                                            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                                            Token: <?= htmlspecialchars($card['gateway_token'] ?? 'tok_jb_vault_mock') ?>
+                                        </p>
+                                    </div>
+
+                                    <div class="flex items-center justify-between text-xs border-t border-white/10 pt-3">
+                                        <div>
+                                            <span class="text-[10px] uppercase text-neutral-500 block font-bold">Cardholder</span>
+                                            <strong class="text-white uppercase tracking-wider"><?= htmlspecialchars($card['cardholder_name']) ?></strong>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="text-[10px] uppercase text-neutral-500 block font-bold">Expires</span>
+                                            <strong class="text-white font-mono"><?= htmlspecialchars($card['expiry_date']) ?></strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Section B: Saved Delivery Addresses -->
+                <div class="space-y-6 pt-4 border-t border-white/10">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                        <div>
+                            <h2 class="text-2xl font-oswald font-bold uppercase tracking-wide text-white border-l-4 border-[var(--gold)] pl-3">
+                                Delivery Address Book
+                            </h2>
+                            <p class="text-xs text-neutral-400 mt-1">Saved island delivery addresses for one-click auto-fill during checkout.</p>
+                        </div>
+                        <button type="button" onclick="document.getElementById('new-address-form-box').classList.toggle('hidden')" class="bg-[var(--gold)] hover:bg-yellow-500 text-black font-bold uppercase px-4 py-2.5 rounded-xl transition text-xs flex items-center gap-2 shrink-0">
+                            <i data-lucide="map-pin" class="w-4 h-4"></i> Add New Address
+                        </button>
+                    </div>
+
+                    <!-- Add New Address Form (Collapsible) -->
+                    <div id="new-address-form-box" class="hidden bg-black/70 border border-[var(--gold)]/40 rounded-2xl p-6 space-y-4 shadow-xl">
+                        <h3 class="text-base font-oswald font-bold uppercase text-[var(--gold)] flex items-center gap-2 border-b border-white/10 pb-3">
+                            <i data-lucide="navigation" class="w-4 h-4"></i> Add Island Delivery Address
+                        </h3>
+                        <form action="?route=profile/saveAddress" method="POST" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Address Label</label>
+                                    <input type="text" name="label" placeholder="e.g. Home, Office, Beach House" required class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Recipient Name</label>
+                                    <input type="text" name="recipient_name" value="<?= htmlspecialchars($user['name'] ?? '') ?>" required class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Phone Number</label>
+                                    <input type="text" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>" placeholder="+1 (868) 746-7332" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="md:col-span-1">
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Street Address</label>
+                                    <input type="text" name="street_address" required placeholder="14 Maraval Road" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">City / Town</label>
+                                    <input type="text" name="city" required placeholder="Port of Spain" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Island / Country</label>
+                                    <select name="country" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                                        <option value="Trinidad">Trinidad</option>
+                                        <option value="Tobago">Tobago</option>
+                                        <option value="Barbados">Barbados</option>
+                                        <option value="Jamaica">Jamaica</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Delivery Notes / Landmark</label>
+                                <input type="text" name="delivery_notes" placeholder="e.g. Blue gate next to Queen's Park Savannah" class="w-full bg-neutral-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[var(--gold)]">
+                            </div>
+                            <div class="flex items-center justify-between pt-2">
+                                <label class="inline-flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
+                                    <input type="checkbox" name="is_default" value="1" checked class="accent-[var(--gold)] w-4 h-4 rounded">
+                                    Set as default shipping address
+                                </label>
+                                <div class="flex items-center gap-3">
+                                    <button type="button" onclick="document.getElementById('new-address-form-box').classList.add('hidden')" class="text-xs text-neutral-400 hover:text-white uppercase font-bold">Cancel</button>
+                                    <button type="submit" class="bg-[var(--gold)] hover:bg-yellow-500 text-black font-bold uppercase px-6 py-2.5 rounded-xl text-xs tracking-wider shadow">
+                                        Save Address
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Addresses Grid -->
+                    <?php if (empty($savedAddresses)): ?>
+                        <div class="text-center py-10 bg-black/40 border border-white/10 rounded-2xl">
+                            <i data-lucide="map-pin" class="w-12 h-12 text-neutral-600 mx-auto mb-3"></i>
+                            <h3 class="text-lg font-oswald font-bold text-white uppercase">No Saved Addresses</h3>
+                            <p class="text-neutral-400 text-xs mt-1">Add a delivery address above or check "Save this delivery address" at checkout.</p>
+                        </div>
+                    <?php else: ?>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <?php foreach ($savedAddresses as $addr): ?>
+                                <div class="bg-black/60 border <?= !empty($addr['is_default']) ? 'border-[var(--gold)]/60' : 'border-white/10' ?> rounded-2xl p-6 flex flex-col justify-between space-y-4 shadow-lg">
+                                    <div class="space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <div class="flex items-center gap-2">
+                                                <span class="bg-neutral-800 text-[var(--gold)] text-xs font-oswald font-bold uppercase px-3 py-1 rounded-lg border border-white/10 flex items-center gap-1.5">
+                                                    <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                                                    <?= htmlspecialchars($addr['label'] ?? 'Home') ?>
+                                                </span>
+                                                <?php if (!empty($addr['is_default'])): ?>
+                                                    <span class="bg-emerald-950 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full">Default</span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <form action="?route=profile/deleteAddress" method="POST" onsubmit="return confirm('Delete this saved address?')">
+                                                <input type="hidden" name="address_id" value="<?= (int)$addr['id'] ?>">
+                                                <button type="submit" class="text-neutral-500 hover:text-red-400 transition p-1" title="Delete Address">
+                                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+
+                                        <div class="pt-2 space-y-1 text-sm">
+                                            <p class="font-bold text-white"><?= htmlspecialchars($addr['recipient_name']) ?></p>
+                                            <p class="text-neutral-300"><?= htmlspecialchars($addr['street_address']) ?></p>
+                                            <p class="text-neutral-400 text-xs"><?= htmlspecialchars($addr['city']) ?>, <?= htmlspecialchars($addr['country']) ?></p>
+                                            <?php if (!empty($addr['phone'])): ?>
+                                                <p class="text-neutral-400 text-xs flex items-center gap-1.5 pt-1">
+                                                    <i data-lucide="phone" class="w-3.5 h-3.5 text-[var(--gold)]"></i>
+                                                    <?= htmlspecialchars($addr['phone']) ?>
+                                                </p>
+                                            <?php endif; ?>
+                                            <?php if (!empty($addr['delivery_notes'])): ?>
+                                                <p class="text-xs text-amber-300/90 italic bg-neutral-900/80 p-2.5 rounded-xl border border-white/5 mt-2">
+                                                    "<?= htmlspecialchars($addr['delivery_notes']) ?>"
+                                                </p>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Tab 7: My Krewe / My Rewards & Points History -->
+            <div id="tab-content-krewe" class="profile-tab-content hidden space-y-10">
+                <!-- 1. My Krewe Overview KPIs -->
+                <div class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                        <div>
+                            <h2 class="text-2xl font-oswald font-bold uppercase tracking-wide text-white border-l-4 border-[var(--gold)] pl-3">
+                                My Krewe & Loyalty Rewards
+                            </h2>
+                            <p class="text-xs text-neutral-400 mt-1">Track your live PostgreSQL points balance, redeemed rewards, voucher codes, and full transaction ledger.</p>
+                        </div>
+                        <a href="?route=krewe&member=true" class="bg-[var(--gold)] hover:bg-yellow-400 text-black font-bold uppercase px-5 py-2.5 rounded-xl transition text-xs flex items-center gap-2 shrink-0 shadow-lg">
+                            <i data-lucide="gift" class="w-4 h-4"></i> Open Full Krewe Shop
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-black/60 border border-[var(--gold)]/30 p-5 rounded-2xl">
+                            <span class="text-[10px] uppercase font-bold tracking-widest text-neutral-400 block">Current Available Points</span>
+                            <p class="text-3xl font-oswald font-bold text-[var(--gold)] mt-1"><?= number_format($userPoints) ?> <span class="text-xs text-neutral-400">pts</span></p>
+                        </div>
+                        <div class="bg-black/60 border border-emerald-500/25 p-5 rounded-2xl">
+                            <span class="text-[10px] uppercase font-bold tracking-widest text-neutral-400 block">Lifetime Points Earned</span>
+                            <p class="text-3xl font-oswald font-bold text-emerald-400 mt-1"><?= number_format($lifetimeEarned) ?> <span class="text-xs text-neutral-400">pts</span></p>
+                        </div>
+                        <div class="bg-black/60 border border-amber-500/25 p-5 rounded-2xl">
+                            <span class="text-[10px] uppercase font-bold tracking-widest text-neutral-400 block">Total Points Redeemed</span>
+                            <p class="text-3xl font-oswald font-bold text-amber-400 mt-1"><?= number_format($lifetimeRedeemed) ?> <span class="text-xs text-neutral-400">pts</span></p>
+                        </div>
+                        <div class="bg-black/60 border border-teal-500/25 p-5 rounded-2xl">
+                            <span class="text-[10px] uppercase font-bold tracking-widest text-neutral-400 block">Rewards Redeemed</span>
+                            <p class="text-3xl font-oswald font-bold text-teal-400 mt-1"><?= number_format($rewardsRedeemedCount) ?></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Redeemed Rewards & Vouchers -->
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                        <h3 class="text-xl font-oswald font-bold uppercase tracking-wide text-white flex items-center gap-2">
+                            <i data-lucide="ticket" class="w-5 h-5 text-[var(--gold)]"></i>
+                            My Redeemed Rewards & Vouchers (<?= count($kreweRedemptions) ?>)
+                        </h3>
+                    </div>
+
+                    <?php if (empty($kreweRedemptions)): ?>
+                        <div class="text-center py-12 bg-black/40 border border-white/10 rounded-2xl">
+                            <i data-lucide="gift" class="w-12 h-12 text-neutral-600 mx-auto mb-3"></i>
+                            <h4 class="text-lg font-oswald font-bold text-white uppercase">No Rewards Redeemed Yet</h4>
+                            <p class="text-neutral-400 text-xs mt-1 mb-4">Use your available Krewe Points below or in the Krewe Shop to claim exclusive merch, discounts, and experiences.</p>
+                        </div>
+                    <?php else: ?>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <?php foreach ($kreweRedemptions as $red):
+                                $status = $red['status'] ?? 'Pending';
+                                $statusStyles = [
+                                    'Pending'              => 'bg-blue-950/80 text-blue-300 border-blue-500/40',
+                                    'Approved'             => 'bg-teal-950/80 text-teal-300 border-teal-500/40',
+                                    'Ready for Collection' => 'bg-amber-950/80 text-amber-300 border-amber-500/40',
+                                    'Fulfilled'            => 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40',
+                                    'Cancelled'            => 'bg-neutral-900 text-neutral-400 border-neutral-700',
+                                    'Refunded'             => 'bg-purple-950/80 text-purple-300 border-purple-500/40'
+                                ];
+                                $sBadge = $statusStyles[$status] ?? $statusStyles['Pending'];
+                            ?>
+                                <div class="bg-black/60 border border-white/10 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-xl hover:border-white/25 transition">
+                                    <div class="flex items-start gap-4">
+                                        <img src="<?= htmlspecialchars($red['reward_image'] ?? '/public/images/jouvert_lager.jpg') ?>" alt="<?= htmlspecialchars($red['reward_name']) ?>" class="w-20 h-20 rounded-xl object-cover border border-white/10 shrink-0 bg-neutral-900">
+                                        <div class="flex-1 min-w-0 space-y-1.5">
+                                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                                <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--gold)]">
+                                                    <?= htmlspecialchars($red['reward_category'] ?? 'Reward') ?> • <?= htmlspecialchars(ucfirst($red['reward_type'] ?? 'physical')) ?>
+                                                </span>
+                                                <span class="<?= $sBadge ?> border text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full">
+                                                    <?= htmlspecialchars($status) ?>
+                                                </span>
+                                            </div>
+                                            <h4 class="text-lg font-oswald font-bold text-white leading-tight"><?= htmlspecialchars($red['reward_name']) ?></h4>
+                                            <p class="text-xs text-neutral-400 line-clamp-2"><?= htmlspecialchars($red['reward_description'] ?? '') ?></p>
+                                        </div>
+                                    </div>
+
+                                    <div class="bg-neutral-900/90 border border-white/5 rounded-xl p-3 space-y-1.5 text-xs">
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-neutral-400">Redemption Ref:</span>
+                                            <code class="text-white font-mono font-bold"><?= htmlspecialchars($red['redemption_reference']) ?></code>
+                                        </div>
+                                        <?php if (!empty($red['voucher_code'])): ?>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-neutral-400">Voucher / Claim Code:</span>
+                                                <code class="bg-[var(--gold)]/15 text-[var(--gold)] border border-[var(--gold)]/30 px-2 py-0.5 rounded font-mono font-bold"><?= htmlspecialchars($red['voucher_code']) ?></code>
+                                            </div>
+                                        <?php endif; ?>
+                                        <div class="flex justify-between items-center text-[11px] text-neutral-400 pt-1 border-t border-white/5">
+                                            <span>Redeemed: <?= date('M j, Y g:i A', strtotime($red['redeemed_at'])) ?></span>
+                                            <strong class="text-amber-400 font-mono">-<?= number_format((int)$red['points_spent']) ?> pts</strong>
+                                        </div>
+                                        <?php if (!empty($red['fulfilled_at'])): ?>
+                                            <div class="text-[10px] text-emerald-400">
+                                                Fulfilled on <?= date('M j, Y g:i A', strtotime($red['fulfilled_at'])) ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+
+                                    <?php if ($status === 'Pending'): ?>
+                                        <div class="flex justify-end">
+                                            <form action="?route=krewe/cancelRedemption" method="POST" onsubmit="return confirm('Cancel this Pending redemption and refund <?= (int)$red['points_spent'] ?> Krewe Points to your balance?')">
+                                                <input type="hidden" name="redemption_id" value="<?= (int)$red['id'] ?>">
+                                                <button type="submit" class="text-[11px] font-bold uppercase text-red-400 hover:text-red-300 bg-red-950/40 hover:bg-red-950/70 border border-red-500/30 px-3 py-1.5 rounded-lg transition flex items-center gap-1">
+                                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Cancel & Refund Points
+                                                </button>
+                                            </form>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- 3. Available Rewards Quick-Redeem Grid -->
+                <div class="space-y-4 pt-4 border-t border-white/10">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-xl font-oswald font-bold uppercase tracking-wide text-white flex items-center gap-2">
+                                <i data-lucide="sparkles" class="w-5 h-5 text-emerald-400"></i>
+                                Available Krewe Rewards (<?= count($kreweCatalogue) ?>)
+                            </h3>
+                            <p class="text-xs text-neutral-400">Redeem directly from your profile or visit the Krewe Shop.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <?php foreach ($kreweCatalogue as $item):
+                            $rid = (int)$item['id'];
+                            $cost = (int)$item['points_required'];
+                            $canRedeem = !empty($item['can_redeem']);
+                            $isOos = !empty($item['is_out_of_stock']);
+                            $isLim = !empty($item['is_limit_reached']);
+                            $needed = (int)($item['points_needed'] ?? max(0, $cost - $userPoints));
+                        ?>
+                            <div class="bg-black/50 border <?= $canRedeem ? 'border-white/15 hover:border-[var(--gold)]/50' : 'border-white/5 opacity-75' ?> rounded-2xl overflow-hidden flex flex-col justify-between transition group">
+                                <div>
+                                    <div class="aspect-square w-full overflow-hidden relative bg-gradient-to-b from-[#171717] to-[#0a0a0a] border-b border-white/10 flex items-center justify-center">
+                                        <img src="<?= htmlspecialchars($item['image_url']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="w-full h-full object-contain object-center group-hover:scale-105 transition duration-500">
+                                        <span class="absolute top-2.5 left-2.5 bg-black/85 backdrop-blur px-2.5 py-0.5 rounded-lg border border-white/10 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
+                                            <?= htmlspecialchars($item['category']) ?>
+                                        </span>
+                                    </div>
+                                    <div class="p-4">
+                                        <h4 class="font-oswald font-bold text-white text-base leading-snug"><?= htmlspecialchars($item['name']) ?></h4>
+                                        <span class="text-sm font-oswald font-bold text-[var(--gold)] mt-1 inline-block"><?= number_format($cost) ?> pts</span>
+                                    </div>
+                                </div>
+                                <div class="px-4 pb-4 pt-2 border-t border-white/5 flex items-center justify-between text-xs">
+                                    <span class="text-[11px] text-neutral-400">
+                                        <?php if ($isOos): ?>
+                                            <span class="text-red-400 font-bold">Out of Stock</span>
+                                        <?php elseif ($isLim): ?>
+                                            <span class="text-amber-400 font-bold">Limit Reached</span>
+                                        <?php elseif ($canRedeem): ?>
+                                            <span class="text-emerald-400 font-semibold">Unlocked & Available</span>
+                                        <?php else: ?>
+                                            Need <?= number_format($needed) ?> more pts
+                                        <?php endif; ?>
+                                    </span>
+                                    <?php if ($canRedeem): ?>
+                                        <form action="?route=krewe/redeem" method="POST" onsubmit="return confirm('Redeem <?= htmlspecialchars(addslashes($item['name'])) ?> for <?= number_format($cost) ?> Krewe Points?')">
+                                            <input type="hidden" name="reward_id" value="<?= $rid ?>">
+                                            <input type="hidden" name="return_to" value="profile">
+                                            <button type="submit" class="bg-[var(--gold)] hover:bg-yellow-400 text-black font-bold uppercase text-[11px] px-3.5 py-1.5 rounded-lg transition shadow">
+                                                Redeem
+                                            </button>
+                                        </form>
+                                    <?php else: ?>
+                                        <span class="text-[11px] font-bold uppercase text-neutral-500 px-3 py-1 bg-white/5 rounded-lg">Locked</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <!-- 4. Points Transaction History Ledger -->
+                <div class="space-y-4 pt-4 border-t border-white/10">
+                    <div>
+                        <h3 class="text-xl font-oswald font-bold uppercase tracking-wide text-white flex items-center gap-2">
+                            <i data-lucide="history" class="w-5 h-5 text-teal-400"></i>
+                            Points Transaction History (<?= count($kreweTransactions) ?>)
+                        </h3>
+                        <p class="text-xs text-neutral-400">Complete audit log of points earned from purchases, redeemed for rewards, bonuses, and refunds.</p>
+                    </div>
+
+                    <div class="bg-black/60 border border-white/10 rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-neutral-900/90 text-neutral-400 uppercase tracking-wider border-b border-white/10">
+                                    <tr>
+                                        <th class="px-5 py-3.5 font-bold">Date & Time</th>
+                                        <th class="px-5 py-3.5 font-bold">Activity Type</th>
+                                        <th class="px-5 py-3.5 font-bold">Description</th>
+                                        <th class="px-5 py-3.5 font-bold">Reference / Order</th>
+                                        <th class="px-5 py-3.5 font-bold text-right">Points</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-white/5">
+                                    <?php if (empty($kreweTransactions)): ?>
+                                        <tr>
+                                            <td colspan="5" class="px-5 py-8 text-center text-neutral-500">No point transactions recorded yet.</td>
+                                        </tr>
+                                    <?php else: ?>
+                                        <?php foreach ($kreweTransactions as $tx):
+                                            $amt = (int)$tx['points_amount'];
+                                            $isEarned = $amt > 0;
+                                            $tType = $tx['transaction_type'] ?? 'bonus';
+                                            $typeLabels = [
+                                                'purchase_earn'    => ['label' => 'Purchase Earned', 'class' => 'bg-emerald-950/80 text-emerald-400 border-emerald-500/30'],
+                                                'reward_redeem'    => ['label' => 'Reward Redeemed', 'class' => 'bg-amber-950/80 text-amber-400 border-amber-500/30'],
+                                                'checkout_redeem'  => ['label' => 'Checkout Discount', 'class' => 'bg-orange-950/80 text-orange-400 border-orange-500/30'],
+                                                'bonus'            => ['label' => 'Bonus Points', 'class' => 'bg-teal-950/80 text-teal-400 border-teal-500/30'],
+                                                'promotional'      => ['label' => 'Promotional', 'class' => 'bg-purple-950/80 text-purple-400 border-purple-500/30'],
+                                                'admin_adjustment' => ['label' => 'Admin Adjustment', 'class' => 'bg-blue-950/80 text-blue-400 border-blue-500/30'],
+                                                'refund'           => ['label' => 'Points Refunded', 'class' => 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30'],
+                                                'order_reversal'   => ['label' => 'Order Reversal', 'class' => 'bg-red-950/80 text-red-400 border-red-500/30'],
+                                                'expired'          => ['label' => 'Points Expired', 'class' => 'bg-neutral-900 text-neutral-400 border-neutral-700']
+                                            ];
+                                            $tMeta = $typeLabels[$tType] ?? ['label' => ucfirst($tType), 'class' => 'bg-neutral-900 text-neutral-300 border-white/10'];
+                                        ?>
+                                            <tr class="hover:bg-white/5 transition">
+                                                <td class="px-5 py-3.5 text-neutral-400 whitespace-nowrap"><?= date('M j, Y g:i A', strtotime($tx['created_at'])) ?></td>
+                                                <td class="px-5 py-3.5">
+                                                    <span class="<?= $tMeta['class'] ?> border text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full">
+                                                        <?= htmlspecialchars($tMeta['label']) ?>
+                                                    </span>
+                                                </td>
+                                                <td class="px-5 py-3.5 text-white font-medium"><?= htmlspecialchars($tx['description']) ?></td>
+                                                <td class="px-5 py-3.5 font-mono text-neutral-300">
+                                                    <?php if (!empty($tx['order_id'])): ?>
+                                                        <a href="?route=checkout&order_id=<?= urlencode($tx['order_id']) ?>" class="text-[var(--gold)] hover:underline">#<?= htmlspecialchars($tx['order_id']) ?></a>
+                                                    <?php elseif (!empty($tx['redemption_reference'])): ?>
+                                                        <span class="text-amber-300"><?= htmlspecialchars($tx['redemption_reference']) ?></span>
+                                                    <?php else: ?>
+                                                        <span class="text-neutral-600">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="px-5 py-3.5 text-right font-mono font-bold text-sm <?= $isEarned ? 'text-emerald-400' : 'text-amber-400' ?>">
+                                                    <?= $isEarned ? '+' . number_format($amt) . ' pts (Earned)' : number_format($amt) . ' pts (Redeemed)' ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 </div>
@@ -622,6 +1139,13 @@ function switchTab(tabName) {
         targetBtn.classList.remove('text-neutral-400', 'border-transparent');
     }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    const initialTab = <?= json_encode($activeTab) ?>;
+    if (initialTab && initialTab !== 'orders') {
+        switchTab(initialTab);
+    }
+});
 
 function toggleWishlist(id, btn) {
     fetch('?route=user/toggleWishlist', {

@@ -1,6 +1,36 @@
 <?php
 
 class Controller {
+    /**
+     * Rejects any non-authenticated session and redirects to the login screen.
+     */
+    protected function requireAuth() {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        if (empty($_SESSION['user_id'])) {
+            $_SESSION['flash_message'] = "Please sign in to access your Krewe profile. 🍻";
+            header('Location: ?route=auth/login');
+            exit;
+        }
+    }
+
+    /**
+     * Restricts the route to admin account profiles exclusively.
+     */
+    protected function requireAdmin() {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        if (empty($_SESSION['user_id']) || ($_SESSION['user_role'] ?? '') !== 'admin') {
+            $_SESSION['flash_message'] = "Security Clearance Alert: Administrative privileges required.";
+            header('Location: ?route=auth/login&role=admin');
+            exit;
+        }
+    }
+
     protected function render($view, $data = []) {
         // Extract data to make variables available in the view
         extract($data);

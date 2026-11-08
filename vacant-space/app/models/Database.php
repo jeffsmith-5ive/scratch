@@ -1,6 +1,54 @@
 <?php
 
 class Database {
+    private static $pdo = null;
+
+    /**
+     * Establishes a secure connection to your live Google Cloud SQL PostgreSQL database
+     * using environment configurations.
+     */
+    public static function connect() {
+        if (self::$pdo !== null) {
+            return self::$pdo;
+        }
+
+        // Load .env from project root if present
+        $envFile = dirname(__DIR__, 2) . '/.env';
+        if (file_exists($envFile)) {
+            $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+                    continue;
+                }
+                [$k, $v] = explode('=', $line, 2);
+                $k = trim($k);
+                $v = trim(trim($v), "\"'");
+                if ($k !== '' && getenv($k) === false) {
+                    putenv("$k=$v");
+                    $_ENV[$k] = $v;
+                }
+            }
+        }
+
+        // Pull connection details from .env / environment variables
+        $host = getenv('DB_HOST') ?: '35.255.129.220';
+        $port = getenv('DB_PORT') ?: '5432';
+        $dbname = getenv('DB_NAME') ?: 'postgres';
+        $username = getenv('DB_USER') ?: 'postgres';
+        $password = getenv('DB_PASSWORD') ?: 'YOUR_POSTGRES_PASSWORD_HERE';
+
+        // Build connection string matching Postgres requirements
+        $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;connect_timeout=5";
+
+        self::$pdo = new PDO($dsn, $username, $password, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]);
+        return self::$pdo;
+    }
+
     public static $MOCK_REVIEWS = [
         ['id' => '1', 'user' => 'TriniMan', 'rating' => 5, 'comment' => 'Real vibes in this bottle!', 'date' => '2023-10-12'],
         ['id' => '2', 'user' => 'IsleSip', 'rating' => 4, 'comment' => 'Good flavor, stronger than I thought.', 'date' => '2023-11-01']
@@ -109,13 +157,14 @@ class Database {
         if (isset($_SESSION['user']['saved_recipes'])) {
             foreach ($_SESSION['user']['saved_recipes'] as $recipe) {
                 if (($recipe['id'] ?? '') === $id || ($recipe['batch_id'] ?? '') === $id) {
+                    $unitPrice = isset($recipe['price']) ? floatval($recipe['price']) : (!empty($recipe['is_pilot']) ? 175.00 : 25.00);
                     return [
                         'id' => $recipe['id'],
-                        'name' => $recipe['name'] . ' (Custom Batch)',
+                        'name' => $recipe['name'] . (!empty($recipe['is_pilot']) ? ' (Pilot Keg Batch)' : ' (Custom 6-Pack)'),
                         'tagline' => 'Custom Craft Brew Lab Creation',
-                        'style' => strtoupper($recipe['base'] ?? 'CRAFT BREW'),
-                        'abv' => floatval($recipe['abv'] ?? 6.5),
-                        'price' => 28.00,
+                        'style' => strtoupper($recipe['base'] ?? 'CRAFT LAGER'),
+                        'abv' => floatval($recipe['abv'] ?? 5.0),
+                        'price' => $unitPrice,
                         'description' => 'Custom craft brew infused with ' . ($recipe['infusion'] ?? 'special spices') . '.',
                         'flavorProfile' => explode('&', $recipe['infusion'] ?? ''),
                         'pairing' => ['Custom Tastes', 'Island Vibe'],
@@ -128,13 +177,40 @@ class Database {
             }
         }
 
+        // Also check PostgreSQL custom_recipes table if recipe was purchased or saved across sessions
         if (str_starts_with($id, 'custom_') || str_starts_with($id, 'rec_')) {
+            try {
+                $db = self::connect();
+                $stmt = $db->prepare("SELECT * FROM custom_recipes WHERE id = ? OR batch_id = ? LIMIT 1");
+                $stmt->execute([$id, $id]);
+                $dbRecipe = $stmt->fetch();
+                if ($dbRecipe) {
+                    return [
+                        'id' => $dbRecipe['id'],
+                        'name' => $dbRecipe['name'] . ' (Custom Batch)',
+                        'tagline' => 'Handcrafted in Couva Estate Lab (' . $dbRecipe['batch_id'] . ')',
+                        'style' => strtoupper($dbRecipe['base_malt'] ?? 'CUSTOM CRAFT LAGER'),
+                        'abv' => (float)($dbRecipe['abv'] ?? 5.0),
+                        'price' => (float)($dbRecipe['price'] ?? 25.00),
+                        'description' => $dbRecipe['notes'] ?: ('Custom ' . $dbRecipe['base_malt'] . ' lager infused with ' . $dbRecipe['infusion'] . '.'),
+                        'flavorProfile' => [$dbRecipe['hops'] ?? 'Island Hops', $dbRecipe['infusion'] ?? 'Clean Malt'],
+                        'pairing' => ['Geera Pork', 'Shark & Bake', 'Doubles'],
+                        'vibe' => 'Craft Lab Special',
+                        'availability' => 'CUSTOM',
+                        'image' => 'https://images.unsplash.com/photo-1566633806327-68e152aaf26d?auto=format&fit=crop&w=600&q=80',
+                        'reviews' => []
+                    ];
+                }
+            } catch (Exception $e) {
+                // Fallback below
+            }
+
             return [
                 'id' => $id,
                 'name' => 'Custom Brewmaster Batch',
                 'tagline' => 'Handcrafted in Couva Estate Lab',
                 'style' => 'CUSTOM CRAFT LAGER',
-                'abv' => 6.5,
+                'abv' => 5.0,
                 'price' => 25.00,
                 'description' => 'Custom Trinbagonian craft lager tailored to your exact taste profile with premium malts and island spices.',
                 'flavorProfile' => ['Custom Infusion', 'Island Hops', 'Clean Malt'],
@@ -150,19 +226,29 @@ class Database {
             $parts = explode('-', $id);
             // format is: gift-card-{amount}-{timestamp}
             $amount = isset($parts[2]) ? floatval($parts[2]) : 50.0;
+            $meta = $_SESSION['cart_metadata'][$id] ?? [];
+            if (!empty($meta['amount'])) {
+                $amount = floatval($meta['amount']);
+            }
+            $toLabel = !empty($meta['to_name']) ? (' for ' . $meta['to_name']) : '';
+            $desc = !empty($meta['message'])
+                ? ('"' . $meta['message'] . '" — Sent from ' . ($meta['from_name'] ?? 'Krewe Member') . ' to ' . ($meta['to_email'] ?? ''))
+                : "A $$amount digital gift card redeemable for anything in the Jeff Brewery shop. The perfect gift for the craft beer lover in your life.";
+
             return [
                 'id' => $id,
-                'name' => 'Jeff Brewery Gift Card',
-                'tagline' => 'Give the gift of vibes.',
+                'name' => 'Jeff Brewery Gift Voucher ($' . number_format($amount, 0) . ')' . $toLabel,
+                'tagline' => !empty($meta['to_email']) ? ('Deliver to: ' . $meta['to_email']) : 'Give the gift of vibes.',
                 'style' => 'Gift Card',
                 'abv' => 0.0,
                 'price' => $amount,
-                'description' => "A $$amount digital gift card redeemable for anything in the Jeff Brewery shop. The perfect gift for the craft beer lover in your life.",
+                'description' => $desc,
                 'flavorProfile' => ['Digital', 'Instant', 'Vibes'],
                 'pairing' => ['Birthdays', 'Anniversaries', 'Tabanca'],
                 'vibe' => 'Celebration',
                 'availability' => 'CORE',
-                'image' => 'https://images.unsplash.com/photo-1622646698651-409395290b3a?auto=format&fit=crop&w=800&q=80',
+                'image' => '/public/images/gift_card.jpg',
+                'custom_metadata' => $meta,
                 'reviews' => []
             ];
         }
@@ -368,6 +454,58 @@ class Database {
                 'reviews' => [],
             ],
         ];
+
+        // Sync live stock, price, and metadata from Google Cloud SQL PostgreSQL `beers` table
+        try {
+            $pdo = self::connect();
+            $stmt = $pdo->query("SELECT id, name, tagline, style, abv, ibu, price, stock, max_stock, description, availability, image_url FROM beers");
+            $dbBeers = $stmt->fetchAll();
+            $dbBeerMap = [];
+            foreach ($dbBeers as $dbb) {
+                $dbBeerMap[$dbb['id']] = $dbb;
+            }
+            foreach ($beers as &$beer) {
+                if (isset($dbBeerMap[$beer['id']])) {
+                    $dbb = $dbBeerMap[$beer['id']];
+                    $beer['price'] = (float)$dbb['price'];
+                    $beer['stock'] = (int)$dbb['stock'];
+                    $beer['max_stock'] = (int)$dbb['max_stock'];
+                    $beer['abv'] = (float)$dbb['abv'];
+                    $beer['ibu'] = (int)$dbb['ibu'];
+                    if (!empty($dbb['availability'])) {
+                        $beer['availability'] = $dbb['availability'];
+                    }
+                    if (!empty($dbb['style'])) {
+                        $beer['style'] = $dbb['style'];
+                    }
+                    unset($dbBeerMap[$beer['id']]);
+                }
+            }
+            unset($beer);
+            // Append any custom beers created in the database that aren't in the static catalog
+            foreach ($dbBeerMap as $newDbBeer) {
+                $beers[] = [
+                    'id'            => $newDbBeer['id'],
+                    'name'          => $newDbBeer['name'],
+                    'tagline'       => $newDbBeer['tagline'] ?: 'Handcrafted Trinbagonian brew.',
+                    'style'         => $newDbBeer['style'] ?: 'ALE',
+                    'abv'           => (float)$newDbBeer['abv'],
+                    'ibu'           => (int)$newDbBeer['ibu'],
+                    'price'         => (float)$newDbBeer['price'],
+                    'stock'         => (int)$newDbBeer['stock'],
+                    'max_stock'     => (int)$newDbBeer['max_stock'],
+                    'description'   => $newDbBeer['description'] ?: 'Craft beer created in Couva Brew Lab.',
+                    'flavorProfile' => ['Tropical', 'Balanced Malt', 'Craft Freshness'],
+                    'pairing'       => ['Local Caribbean Dishes', 'Grilled Meats'],
+                    'vibe'          => 'Island Craft',
+                    'availability'  => $newDbBeer['availability'] ?: 'CORE',
+                    'image'         => $newDbBeer['image_url'] ?: '/public/images/soca_sorrel.jpg',
+                    'reviews'       => []
+                ];
+            }
+        } catch (Exception $e) {
+            error_log("Database::getBeers PostgreSQL sync fallback: " . $e->getMessage());
+        }
 
         // Apply session data overrides (prices, stock, styles, etc.)
         if (isset($_SESSION['beers_data_overrides'])) {
