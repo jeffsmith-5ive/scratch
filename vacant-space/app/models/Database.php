@@ -36,7 +36,14 @@ class Database {
         $port = getenv('DB_PORT') ?: '5432';
         $dbname = getenv('DB_NAME') ?: 'postgres';
         $username = getenv('DB_USER') ?: 'postgres';
-        $password = getenv('DB_PASSWORD') ?: 'YOUR_POSTGRES_PASSWORD_HERE';
+        $password = getenv('DB_PASSWORD') ?: 'Create1357.';
+
+        // On Cloud Run, connect through the attached Cloud SQL Unix socket
+        // (/cloudsql/<INSTANCE_CONNECTION_NAME>) instead of the public IP.
+        $instanceConnectionName = getenv('INSTANCE_CONNECTION_NAME');
+        if (!empty($instanceConnectionName)) {
+            $host = '/cloudsql/' . $instanceConnectionName;
+        }
 
         // Build connection string matching Postgres requirements
         $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;connect_timeout=5";

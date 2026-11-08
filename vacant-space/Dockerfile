@@ -1,5 +1,10 @@
 FROM php:8.2-apache
 
+# Install PostgreSQL PDO extension for Cloud SQL connection
+RUN apt-get update && apt-get install -y libpq-dev \
+    && docker-php-ext-install pdo pdo_pgsql pgsql \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy local code to the Apache document root
 COPY . /var/www/html/
 
