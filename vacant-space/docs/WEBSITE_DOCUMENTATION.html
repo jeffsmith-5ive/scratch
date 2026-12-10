@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jeff Brewery Industries — Website &amp; Database Documentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Oswald:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --teal: #00695C;
+      --teal-light: #E0F2F1;
+      --orange: #FF6F00;
+      --orange-light: #FFF3E0;
+      --gold: #D97706;
+      --gold-light: #FEF3C7;
+      --ink: #111827;
+      --muted: #4B5563;
+      --border: #E5E7EB;
+      --bg-subtle: #F9FAFB;
+      --sidebar-w: 270px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background: #F3F4F6;
+      line-height: 1.65;
+      font-size: 14.5px;
+    }
+
+    /* Sidebar Navigation (hidden on print) */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--sidebar-w);
+      height: 100vh;
+      background: #0F172A;
+      color: #E2E8F0;
+      overflow-y: auto;
+      padding: 24px 18px 40px;
+      z-index: 50;
+      border-right: 1px solid #1E293B;
+    }
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #1E293B;
+    }
+    .sidebar-brand .logo-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--orange), var(--gold));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Oswald', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .sidebar-brand h2 {
+      margin: 0;
+      font-family: 'Oswald', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .sidebar-brand span {
+      display: block;
+      font-size: 11px;
+      color: #94A3B8;
+    }
+    .sidebar-nav a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 6px;
+      color: #CBD5E1;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+      margin-bottom: 2px;
+    }
+    .sidebar-nav a:hover {
+      background: rgba(255, 111, 0, 0.15);
+      color: #FFFFFF;
+    }
+    .sidebar-nav .nav-group {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748B;
+      margin: 14px 10px 6px;
+      font-weight: 700;
+    }
+    .export-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px 14px;
+      background: linear-gradient(135deg, var(--orange), #E65100);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(255, 111, 0, 0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .export-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(255, 111, 0, 0.45);
+    }
+
+    /* Main Document Container */
+    .doc-wrapper {
+      margin-left: var(--sidebar-w);
+      padding: 32px 36px 64px;
+    }
+    .doc-page {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    /* Cover Page */
+    .cover {
+      background: linear-gradient(135deg, #0A0F1A 0%, #004D40 60%, #1F2937 100%);
+      color: #FFFFFF;
+      padding: 64px 56px 56px;
+      position: relative;
+      border-bottom: 5px solid var(--orange);
+    }
+    .cover-kicker {
+      display: inline-block;
+      background: rgba(255, 111, 0, 0.2);
+      border: 1px solid rgba(255, 111, 0, 0.5);
+      color: #FDBA74;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .cover h1 {
+      font-family: 'Oswald', sans-serif;
+      font-size: 44px;
+      line-height: 1.1;
+      margin: 0 0 12px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .cover .subtitle {
+      font-size: 17px;
+      color: #CBD5E1;
+      max-width: 720px;
+      margin: 0 0 32px;
+      font-weight: 400;
+    }
+    .cover-meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 28px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .cover-meta-item label {
+      display: block;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94A3B8;
+      margin-bottom: 3px;
+    }
+    .cover-meta-item div {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #F8FAFC;
+      word-break: break-word;
+    }
+    .cover-meta-item a {
+      color: #FDBA74;
+      text-decoration: none;
+    }
+
+    /* Document Body */
+    .doc-body {
+      padding: 44px 56px 60px;
+    }
+
+    section {
+      margin-bottom: 48px;
+      scroll-margin-top: 24px;
+    }
+    h2.sec-title {
+      font-family: 'Oswald', sans-serif;
+      font-size: 25px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--teal);
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      margin: 0 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2.sec-title .sec-num {
+      background: var(--teal);
+      color: #fff;
+      font-size: 13px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+    }
+    h3 {
+      font-size: 16.5px;
+      color: #1F2937;
+      margin: 24px 0 10px;
+      font-weight: 700;
+    }
+    h4 {
+      font-size: 14px;
+      color: var(--teal);
+      margin: 18px 0 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    p { margin: 0 0 12px; color: #374151; }
+    ul { margin: 0 0 14px; padding-left: 20px; color: #374151; }
+    li { margin-bottom: 5px; }
+
+    /* KPI / Stat Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 20px 0 26px;
+    }
+    .kpi-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--teal);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-card.orange { border-top-color: var(--orange); }
+    .kpi-card.gold { border-top-color: var(--gold); }
+    .kpi-card .kpi-val {
+      font-family: 'Oswald', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+    .kpi-card .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    /* Callout Boxes */
+    .callout {
+      background: var(--teal-light);
+      border-left: 4px solid var(--teal);
+      padding: 14px 18px;
+      border-radius: 0 8px 8px 0;
+      margin: 16px 0 20px;
+      font-size: 13.5px;
+      color: #134E4A;
+    }
+    .callout.warn {
+      background: var(--orange-light);
+      border-left-color: var(--orange);
+      color: #7C2D12;
+    }
+    .callout strong { color: inherit; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 22px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    thead th {
+      background: #1E293B;
+      color: #F8FAFC;
+      font-weight: 600;
+      padding: 10px 12px;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 9px 12px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+      color: #374151;
+    }
+    tbody tr:nth-child(even) {
+      background: #F9FAFB;
+    }
+    tbody tr:hover {
+      background: #F1F5F9;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-teal { background: #CCFBF1; color: #115E59; }
+    .b-orange { background: #FFEDD5; color: #9A3412; }
+    .b-gold { background: #FEF3C7; color: #92400E; }
+    .b-blue { background: #DBEAFE; color: #1E40AF; }
+    .b-purple { background: #EDE9FE; color: #5B21B6; }
+    .b-gray { background: #F3F4F6; color: #374151; }
+    .b-red { background: #FEE2E2; color: #991B1B; }
+
+    code {
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 12px;
+      background: #F1F5F9;
+      color: #0F172A;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 16px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      margin: 12px 0 18px;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    /* Charts Grid */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin: 18px 0 26px;
+    }
+    .chart-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      break-inside: avoid;
+    }
+    .chart-card.full {
+      grid-column: 1 / -1;
+    }
+    .chart-card h4 {
+      margin: 0 0 4px;
+      font-size: 13.5px;
+      color: var(--ink);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .chart-card .chart-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .chart-box {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+    .chart-box.tall {
+      height: 340px;
+    }
+
+    /* Diagram Cards */
+    .diagram-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 16px 0 24px;
+      overflow-x: auto;
+      break-inside: avoid;
+    }
+    .diagram-card .diagram-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--teal);
+      margin-bottom: 12px;
+    }
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Two-column Feature Cards */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 14px 0 22px;
+    }
+    .feature-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      background: var(--bg-subtle);
+      break-inside: avoid;
+    }
+    .feature-card h4 {
+      margin: 0 0 8px;
+      color: var(--teal);
+    }
+
+    /* Footer */
+    .doc-footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 56px;
+      background: var(--bg-subtle);
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Print / Export to PDF Styles */
+    @media print {
+      body { background: #FFFFFF; font-size: 11.5px; }
+      .sidebar { display: none !important; }
+      .doc-wrapper { margin-left: 0 !important; padding: 0 !important; }
+      .doc-page { box-shadow: none !important; border-radius: 0 !important; max-width: 100% !important; }
+      .cover { padding: 48px 40px 40px; -webkit-print-color-adjust: exact; print-color-adjust: exact; page-break-after: always; }
+      .doc-body { padding: 24px 36px; }
+      h2.sec-title { page-break-after: avoid; }
+      table { font-size: 10.5px; }
+      thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .badge, .kpi-card, .callout, .sec-num { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .chart-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .chart-card, .diagram-card, .feature-card, .kpi-grid { break-inside: avoid; }
+      .page-break { page-break-before: always; }
+    }
+
+    @media (max-width: 960px) {
+      .sidebar { display: none; }
+      .doc-wrapper { margin-left: 0; padding: 16px; }
+      .doc-body, .cover { padding: 28px 22px; }
+      .kpi-grid, .chart-grid, .feature-grid, .cover-meta { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Left Sidebar (Hidden on Print) -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-badge">JB</div>
+      <div>
+        <h2>Jeff Brewery</h2>
+        <span>System Documentation v2.0</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-group">Overview</div>
+      <a href="#sec-1">1. Executive Summary</a>
+      <a href="#sec-2">2. Aims &amp; Objectives</a>
+      <a href="#sec-3">3. Technology Stack</a>
+      <a href="#sec-4">4. System Architecture</a>
+
+      <div class="nav-group">Application</div>
+      <a href="#sec-5">5. Site Map &amp; Pages</a>
+      <a href="#sec-6">6. Functional Modules</a>
+      <a href="#sec-7">7. Product &amp; Rewards Catalog</a>
+
+      <div class="nav-group">Database</div>
+      <a href="#sec-8">8. Database &amp; ERD</a>
+      <a href="#sec-8-dict">8.2 Data Dictionary (23 Tables)</a>
+      <a href="#sec-8-tx">8.5 Integrity &amp; Transactions</a>
+
+      <div class="nav-group">Engineering</div>
+      <a href="#sec-9">9. Routes &amp; API Reference</a>
+      <a href="#sec-10">10. Business Rules &amp; Security</a>
+      <a href="#sec-11">11. Cloud Deployment</a>
+      <a href="#sec-12">12. Testing &amp; QA Plan</a>
+      <a href="#sec-13">13. Metrics, Limits &amp; Glossary</a>
+    </nav>
+
+    <button class="export-btn" onclick="window.print()">
+      <span>&#128424;</span> Export / Save as PDF
+    </button>
+  </aside>
+
+  <!-- Main Printable Report -->
+  <div class="doc-wrapper">
+    <article class="doc-page">
+
+      <!-- COVER PAGE -->
+      <header class="cover">
+        <div class="cover-kicker">Technical &amp; Database Documentation &bull; Version 2.0</div>
+        <h1>Jeff Brewery Industries</h1>
+        <p class="subtitle">
+          Full-Stack Caribbean Craft Brewery E-Commerce Platform, Custom Brewing Lab, Krewe Rewards &amp; Loyalty System, and PostgreSQL Database Architecture.
+        </p>
+
+        <div class="cover-meta">
+          <div class="cover-meta-item">
+            <label>Live Production URL</label>
+            <div><a href="https://jeff-brewery-ef6cplcc6q-uc.a.run.app" target="_blank">jeff-brewery-ef6cplcc6q-uc.a.run.app</a></div>
+          </div>
+          <div class="cover-meta-item">
+            <label>Cloud Infrastructure</label>
+            <div>Google Cloud Run (us-central1)</div>
+          </div>
+          <div class="cover-meta-item">
+            <label>Database Engine</label>
+            <div>Cloud SQL PostgreSQL 18</div>
+          </div>
+          <div class="cover-meta-item">
+            <label>Headquarters</label>
+            <div>Couva Industrial Estate, Trinidad &amp; Tobago</div>
+          </div>
+          <div class="cover-meta-item">
+            <label>Brand Philosophy</label>
+            <div>&ldquo;Drink the Vision. Live the Culture.&rdquo;</div>
+          </div>
+          <div class="cover-meta-item">
+            <label>Document Date</label>
+            <div>December 2026</div>
+          </div>
+        </div>
+      </header>
+
+      <div class="doc-body">
+
+        <!-- SECTION 1: EXECUTIVE SUMMARY -->
+        <section id="sec-1">
+          <h2 class="sec-title"><span class="sec-num">01</span> Executive Summary</h2>
+          <p>
+            <strong>Jeff Brewery Industries</strong> is a production-deployed web platform for a Trinbagonian craft brewery located in Couva, Trinidad &amp; Tobago. Built with a custom PHP Model&ndash;View&ndash;Controller (MVC) architecture and backed by a live <strong>Google Cloud SQL PostgreSQL 18</strong> database, the system unifies online retail, custom small-batch recipe creation, a transactional loyalty programme, and an administrative operations dashboard.
+          </p>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-val">23 + 1</div>
+              <div class="kpi-label">PostgreSQL Tables &amp; View</div>
+            </div>
+            <div class="kpi-card orange">
+              <div class="kpi-val">16</div>
+              <div class="kpi-label">Krewe Loyalty Rewards</div>
+            </div>
+            <div class="kpi-card gold">
+              <div class="kpi-val">31</div>
+              <div class="kpi-label">Beers (11) &amp; Merch Items (20)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">~19.7K</div>
+              <div class="kpi-label">Lines of Custom Code</div>
+            </div>
+          </div>
+
+          <div class="feature-grid">
+            <div class="feature-card">
+              <h4>Customer Experience</h4>
+              <ul>
+                <li>Craft beer, merchandise, and personalised digital gift voucher storefront</li>
+                <li><strong>Craft Your Own Lager</strong> simulator with 5-stage fermentation tracker</li>
+                <li><strong>The Krewe</strong> loyalty programme with atomic reward redemptions &amp; voucher codes</li>
+                <li>Self-service profile with order tracking, invoices, address book &amp; card vault</li>
+                <li><strong>TriniChat / Brewer Guide</strong> interactive beer recommendation assistant</li>
+              </ul>
+            </div>
+            <div class="feature-card">
+              <h4>Operations &amp; Engineering</h4>
+              <ul>
+                <li><strong>Admin Operations Center</strong> for orders, inventory, rewards &amp; points audits</li>
+                <li>ACID PostgreSQL transactions with <code>SELECT &hellip; FOR UPDATE</code> row locking</li>
+                <li>Server-side price, stock, and points validation (zero client-trusted totals)</li>
+                <li>Dockerised Apache + PHP 8.2 container on serverless Google Cloud Run</li>
+                <li>Private Cloud SQL Unix socket connectivity in production</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: AIMS & OBJECTIVES -->
+        <section id="sec-2">
+          <h2 class="sec-title"><span class="sec-num">02</span> Project Aims &amp; Objectives</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Objective</th>
+                  <th>Implemented Solution</th>
+                  <th>Primary Tables</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>1</strong></td>
+                  <td>Online retail for beers, merch &amp; gift vouchers</td>
+                  <td>Shop, Merch &amp; Gift Card configurator, AJAX slide-over cart, multi-step checkout</td>
+                  <td><code>beers</code>, <code>merch_items</code>, <code>orders</code>, <code>order_items</code></td>
+                </tr>
+                <tr>
+                  <td><strong>2</strong></td>
+                  <td>Personalised craft beer creation</td>
+                  <td>Interactive Craft Your Own Lager builder + live 5-stage fermentation timeline</td>
+                  <td><code>custom_recipes</code>, <code>recipe_timeline_stages</code></td>
+                </tr>
+                <tr>
+                  <td><strong>3</strong></td>
+                  <td>Database-backed customer loyalty</td>
+                  <td>Krewe Rewards: 4 Carnival tiers, 16 rewards, automatic order points, atomic redemptions</td>
+                  <td><code>rewards</code>, <code>user_points</code>, <code>reward_redemptions</code>, <code>points_transactions</code></td>
+                </tr>
+                <tr>
+                  <td><strong>4</strong></td>
+                  <td>Customer self-service portal</td>
+                  <td>My Profile: order tracking, downloadable invoices, My Krewe ledger, address book &amp; card vault</td>
+                  <td><code>users</code>, <code>user_addresses</code>, <code>user_saved_cards</code>, <code>krewe_profiles</code></td>
+                </tr>
+                <tr>
+                  <td><strong>5</strong></td>
+                  <td>Centralised brewery administration</td>
+                  <td>Role-restricted Admin Portal for order fulfilment, inventory, rewards CRUD &amp; points adjustments</td>
+                  <td><code>orders</code>, <code>rewards</code>, <code>reward_redemptions</code>, <code>activity_events</code></td>
+                </tr>
+                <tr>
+                  <td><strong>6</strong></td>
+                  <td>Data integrity &amp; security</td>
+                  <td>Bcrypt passwords, PDO prepared statements, IDOR invoice guard, row-level locks &amp; CHECK constraints</td>
+                  <td>All 23 tables</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 3: TECHNOLOGY STACK -->
+        <section id="sec-3">
+          <h2 class="sec-title"><span class="sec-num">03</span> Technology Stack</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Layer</th>
+                  <th>Technology</th>
+                  <th>Version / Configuration</th>
+                  <th>Role in System</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Backend</strong></td>
+                  <td>PHP (Custom MVC)</td>
+                  <td>PHP 8.2 (Docker) / 8.4 (Local)</td>
+                  <td>Front controller routing, business logic, server-side rendering &amp; JSON APIs</td>
+                </tr>
+                <tr>
+                  <td><strong>Web Server</strong></td>
+                  <td>Apache 2.4 + <code>mod_rewrite</code></td>
+                  <td>Port <code>8080</code> (Cloud Run)</td>
+                  <td>Clean URL rewriting via <code>.htaccess</code>; <code>router.php</code> for local dev</td>
+                </tr>
+                <tr>
+                  <td><strong>Database</strong></td>
+                  <td>PostgreSQL (Cloud SQL)</td>
+                  <td>PostgreSQL 18 (DDL 14+)</td>
+                  <td>Persistent source of truth accessed via PDO (<code>pdo_pgsql</code>)</td>
+                </tr>
+                <tr>
+                  <td><strong>Frontend</strong></td>
+                  <td>HTML5, Vanilla ES6 JS, Tailwind CSS</td>
+                  <td>Tailwind CDN + <code>style.css</code></td>
+                  <td>Responsive dark brewery theme, AJAX cart drawer, modals &amp; live previews</td>
+                </tr>
+                <tr>
+                  <td><strong>Typography &amp; Icons</strong></td>
+                  <td>Google Fonts &amp; Lucide Icons</td>
+                  <td>Bebas Neue, DM Sans, Open Sans</td>
+                  <td>Consistent brand hierarchy and lightweight vector iconography</td>
+                </tr>
+                <tr>
+                  <td><strong>Container &amp; Cloud</strong></td>
+                  <td>Docker + Google Cloud Run</td>
+                  <td><code>php:8.2-apache</code>, <code>us-central1</code></td>
+                  <td>Auto-scaling HTTPS hosting connected to Cloud SQL over Unix socket</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 4: SYSTEM ARCHITECTURE -->
+        <section id="sec-4" class="page-break">
+          <h2 class="sec-title"><span class="sec-num">04</span> System Architecture</h2>
+          <p>
+            The application follows a clean three-tier MVC architecture. All HTTP requests enter through <code>index.php</code>, which initializes the PHP session, autoloads classes from <code>app/controllers/</code> and <code>app/models/</code>, and dispatches the requested route to the matching controller and action.
+          </p>
+
+          <div class="diagram-card">
+            <div class="diagram-title">Figure 1 &mdash; Production System &amp; Cloud Architecture</div>
+            <div class="mermaid">
+flowchart LR
+    Browser["Customer &amp; Admin Browser"] -->|HTTPS| CloudRun["Google Cloud Run&lt;br/&gt;Apache 2.4 + PHP 8.2 Container"]
+    CloudRun --> Router["index.php&lt;br/&gt;Front Controller"]
+    Router --> Controllers["23 Controllers&lt;br/&gt;app/controllers/"]
+    Controllers --> Models["4 Core Models&lt;br/&gt;Database, Auth, Krewe, Vault"]
+    Controllers --> Views["25 Views + Main Layout&lt;br/&gt;app/views/"]
+    Models -->|"PDO pgsql via /cloudsql socket"| CloudSQL[("Google Cloud SQL&lt;br/&gt;PostgreSQL 18")]
+    Controllers <--> Session[("PHP Session&lt;br/&gt;Cart &amp; Auth State")]
+    Views --> Browser
+            </div>
+          </div>
+
+          <h3>Core Model Responsibilities</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model Class</th>
+                  <th>File</th>
+                  <th>Primary Responsibilities</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>Database</code></td>
+                  <td><code>app/models/Database.php</code></td>
+                  <td>Manages singleton PDO connection (Cloud SQL socket in prod, <code>.env</code> locally); synchronises live stock/price from <code>beers</code>; resolves custom recipes &amp; gift cards for cart/checkout.</td>
+                </tr>
+                <tr>
+                  <td><code>AuthManager</code></td>
+                  <td><code>app/models/AuthManager.php</code></td>
+                  <td>Handles bcrypt registration (atomic creation of user, 100 welcome points, transaction, starter badge) and login verification with session binding.</td>
+                </tr>
+                <tr>
+                  <td><code>KreweRewardsManager</code></td>
+                  <td><code>app/models/KreweRewardsManager.php</code></td>
+                  <td>Powers the Krewe loyalty engine: tier calculation, catalogue eligibility, atomic <code>FOR UPDATE</code> redemptions, refunds, order-cancel point reversals, and admin point adjustments.</td>
+                </tr>
+                <tr>
+                  <td><code>ProfileVaultManager</code></td>
+                  <td><code>app/models/ProfileVaultManager.php</code></td>
+                  <td>CRUD for customer delivery addresses (<code>user_addresses</code>) and masked/tokenised payment cards (<code>user_saved_cards</code>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 5: SITE MAP & PAGES -->
+        <section id="sec-5">
+          <h2 class="sec-title"><span class="sec-num">05</span> Site Map &amp; Page Directory</h2>
+
+          <div class="diagram-card">
+            <div class="diagram-title">Figure 2 &mdash; Application Navigation &amp; Site Map</div>
+            <div class="mermaid">
+flowchart TD
+    Home["Home Page"] --> Shop["Shop &amp; Beer Catalog"]
+    Home --> Merch["Merchandise"]
+    Home --> Gift["Digital Gift Cards"]
+    Home --> Craft["Craft Your Own Lager"]
+    Home --> Krewe["Krewe Rewards"]
+    Home --> Guide["Brewer Guide &amp; TriniChat"]
+    Home --> Blog["Brewery Blog &amp; Info Pages"]
+
+    Shop --> Detail["Product Detail"]
+    Shop --> Cart["Slide-Over Cart Drawer"]
+    Merch --> Cart
+    Gift --> Cart
+    Craft --> Cart
+    Craft --> Timeline["5-Stage Fermentation Tracker"]
+    Cart --> Checkout["Authenticated Checkout"]
+    Checkout --> Invoice["Order Invoice"]
+
+    Auth["Login / Register"] --> Profile["My Profile"]
+    Profile --> Orders["Orders &amp; Tracking"]
+    Profile --> MyKrewe["My Krewe &amp; Rewards Ledger"]
+    Profile --> Vault["Address Book &amp; Card Vault"]
+    Auth --> Admin["Admin Operations Center"]
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Page</th>
+                  <th>Route</th>
+                  <th>Access Level</th>
+                  <th>Key Functionality</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Home</td><td><code>?route=home</code></td><td><span class="badge b-gray">Public</span></td><td>Hero showcase, featured best-sellers, Craft &amp; Krewe previews, blog highlights</td></tr>
+                <tr><td>Shop &amp; Detail</td><td><code>?route=shop</code>, <code>shop/detail</code></td><td><span class="badge b-gray">Public</span></td><td>Filterable beer catalog, ABV/IBU specs, food pairings, reviews, live stock</td></tr>
+                <tr><td>Merchandise</td><td><code>?route=merch</code></td><td><span class="badge b-gray">Public</span></td><td>20 branded apparel, glassware &amp; accessory products</td></tr>
+                <tr><td>Gift Cards</td><td><code>?route=giftcards</code></td><td><span class="badge b-gray">Public</span></td><td>Live Digital Gift Voucher preview ($25&ndash;$1,000) with custom recipient message</td></tr>
+                <tr><td>Craft Your Own</td><td><code>?route=craft</code>, <code>craft/timeline</code></td><td><span class="badge b-gray">Public</span></td><td>Custom lager recipe builder + 5-stage fermentation telemetry tracker</td></tr>
+                <tr><td>Krewe Rewards</td><td><code>?route=krewe</code></td><td><span class="badge b-teal">Auth to Redeem</span></td><td>4-tier loyalty status, 16 rewards by category, confirmation modal &amp; voucher codes</td></tr>
+                <tr><td>Brewer Guide</td><td><code>?route=brewerGuide</code></td><td><span class="badge b-gray">Public</span></td><td>Brewing science guide + TriniChat interactive recommendation assistant</td></tr>
+                <tr><td>Checkout &amp; Invoice</td><td><code>?route=checkout</code>, <code>checkout/invoice</code></td><td><span class="badge b-blue">Authenticated</span></td><td>Delivery/pickup, promo &amp; points discount, atomic order commit, IDOR-protected invoice</td></tr>
+                <tr><td>My Profile</td><td><code>?route=profile</code></td><td><span class="badge b-blue">Authenticated</span></td><td>Orders, My Krewe overview, redeemed rewards, points ledger, vault, recipes, settings</td></tr>
+                <tr><td>Admin Portal</td><td><code>?route=admin</code></td><td><span class="badge b-red">Admin Only</span></td><td>KPIs, order dispatch, inventory CRUD, rewards catalog, redemption fulfilment, points audit</td></tr>
+                <tr><td>Interactive ERD</td><td><code>?route=erd</code></td><td><span class="badge b-gray">Public</span></td><td>Visual interactive entity-relationship explorer for the 23-table database</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 6: FUNCTIONAL MODULES -->
+        <section id="sec-6" class="page-break">
+          <h2 class="sec-title"><span class="sec-num">06</span> Core Functional Modules</h2>
+
+          <h3>6.1 Krewe Rewards &amp; Atomic Redemption Workflow</h3>
+          <p>
+            The Krewe loyalty system tracks every customer&rsquo;s balance in <code>user_points</code> and mirrors tier progress in <code>krewe_profiles</code>. Tiers are calculated automatically: <strong>Road Crew</strong> (0&ndash;999), <strong>Mas Band</strong> (1,000&ndash;2,999), <strong>Section Leader</strong> (3,000&ndash;6,999), and <strong>Inner Circle</strong> (7,000+).
+          </p>
+
+          <div class="diagram-card">
+            <div class="diagram-title">Figure 3 &mdash; Atomic Reward Redemption Sequence</div>
+            <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant UI as Krewe Page (Modal)
+    participant Ctrl as KreweController
+    participant Mgr as KreweRewardsManager
+    participant DB as PostgreSQL
+
+    Customer->>UI: Click "Redeem" on Reward Card
+    UI->>Customer: Display Confirmation Modal (Cost &amp; New Balance)
+    Customer->>UI: Confirm Redemption
+    UI->>Ctrl: POST ?route=krewe/redeem (reward_id)
+    Ctrl->>Ctrl: Verify Session Authentication (401 if guest)
+    Ctrl->>Mgr: redeemReward(userId, rewardId)
+    Mgr->>DB: BEGIN TRANSACTION
+    Mgr->>DB: SELECT user_points &amp; rewards ... FOR UPDATE
+    Mgr->>Mgr: Validate Active, Stock &gt; 0, User Limit &amp; Balance
+    Mgr->>DB: UPDATE user_points &amp; krewe_profiles (Deduct Points)
+    Mgr->>DB: UPDATE rewards (Decrement Stock)
+    Mgr->>DB: INSERT reward_redemptions (Unique Ref &amp; Voucher Code)
+    Mgr->>DB: INSERT points_transactions (reward_redeem, negative)
+    Mgr->>DB: COMMIT
+    Mgr-->>Ctrl: Balance, Reference (KRW-...), Voucher (JB-...)
+    Ctrl-->>UI: JSON 200 Success
+    UI-->>Customer: Show Voucher Notification &amp; Update UI Balance
+            </div>
+          </div>
+
+          <h3>6.2 Transactional Checkout &amp; Points Earning</h3>
+          <p>
+            When an authenticated customer completes checkout, <code>CheckoutController::index()</code> recalculates every line item from server-side catalog prices, applies verified promo codes (<code>LIME10</code>, <code>KREWE5</code>, <code>CARIBBEAN</code>) and optional 500-point ($5.00) discounts, decrements beer stock atomically, records the order, and awards <strong>10 Krewe points per $1.00 spent (minimum 50 points)</strong> inside a single PostgreSQL transaction.
+          </p>
+
+          <div class="diagram-card">
+            <div class="diagram-title">Figure 4 &mdash; Checkout &amp; Order Fulfilment Lifecycle</div>
+            <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant Checkout as CheckoutController
+    participant DB as PostgreSQL
+    participant Admin as Admin Portal
+
+    Customer->>Checkout: Submit Delivery, Payment &amp; Promo Details
+    Checkout->>Checkout: Mask Card (Last 4 Only) &amp; Purge Raw PAN/CVC
+    Checkout->>DB: BEGIN &amp; Lock user_points (FOR UPDATE)
+    Checkout->>DB: INSERT orders &amp; order_items
+    Checkout->>DB: UPDATE beers SET stock = stock - qty WHERE stock &gt;= qty
+    Checkout->>DB: UPDATE user_points (+10 pts / $1) &amp; INSERT points_transactions
+    Checkout->>DB: COMMIT
+    Checkout-->>Customer: Order Confirmation (#JB-#####) &amp; Invoice
+    Admin->>DB: Update Status (Brewing &rarr; Out for Delivery &rarr; Delivered)
+    Note over Admin,DB: If Cancelled, reverseOrderPointsOnCancel() reverses earned points once
+            </div>
+          </div>
+
+          <h3>6.3 Digital Gift Vouchers &amp; Craft Your Own Lager</h3>
+          <div class="feature-grid">
+            <div class="feature-card">
+              <h4>Digital Gift Vouchers</h4>
+              <p>
+                Interactive configurator with live card preview using official Jeff Brewery artwork (<code>gift_card.jpg</code>). Supports $25, $50, $100, $250, $500, and $1,000 denominations with recipient name, email, sender name, and a 160-character message stored in session cart metadata and committed to <code>order_items</code> as <code>gift_card</code>.
+              </p>
+            </div>
+            <div class="feature-card">
+              <h4>Craft Your Own Lager</h4>
+              <p>
+                Customers select base malt, hops, tasting notes, target ABV, custom name, and an optional 5-gallon Pilot Batch ($25 base; $175 with Pilot Batch). Submitting persists the recipe to <code>custom_recipes</code> and generates 5 tracked fermentation stages in <code>recipe_timeline_stages</code> before opening the cart drawer.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 7: PRODUCT & REWARDS CATALOGUE WITH CHARTS -->
+        <section id="sec-7" class="page-break">
+          <h2 class="sec-title"><span class="sec-num">07</span> Product, Merchandise &amp; Rewards Catalogue</h2>
+
+          <div class="chart-grid">
+            <div class="chart-card full">
+              <h4>Chart 1 &mdash; Krewe Rewards Points Ladder (All 16 Rewards)</h4>
+              <div class="chart-sub">Points required per reward, colour-coded by reward fulfilment type (Physical, Voucher, Discount, Experience).</div>
+              <div class="chart-box tall">
+                <canvas id="rewardsChart"></canvas>
+              </div>
+            </div>
+            <div class="chart-card full">
+              <h4>Chart 2 &mdash; Craft Beer Portfolio: ABV (%) vs Price (TTD)</h4>
+              <div class="chart-sub">Comparison of alcohol strength and retail pricing across all 11 Jeff Brewery craft beers.</div>
+              <div class="chart-box">
+                <canvas id="beersChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <h3>7.1 Craft Beer Lineup (11 Beers)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Beer Name</th>
+                  <th>Style</th>
+                  <th class="num">ABV</th>
+                  <th class="num">Price (TTD)</th>
+                  <th>Tier</th>
+                  <th>Flavour Profile &amp; Local Pairings</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Brechin Castle</strong></td><td>Historic Blonde Ale</td><td class="num">4.2%</td><td class="num">$15.00</td><td><span class="badge b-teal">Core</span></td><td>Biscuit, floral, crisp &bull; <em>Pholourie, Fruit Cake, Ham</em></td></tr>
+                <tr><td><strong>Island IPA</strong></td><td>West Coast IPA</td><td class="num">6.5%</td><td class="num">$18.00</td><td><span class="badge b-orange">Best Seller</span></td><td>Passionfruit, citrus, pine &bull; <em>Curry, Geera Pork, Wings</em></td></tr>
+                <tr><td><strong>J&rsquo;ouvert Lager</strong></td><td>Caribbean Pilsner</td><td class="num">5.0%</td><td class="num">$15.00</td><td><span class="badge b-teal">Core</span></td><td>Light malt, crisp &bull; <em>Doubles, Corn Soup</em></td></tr>
+                <tr><td><strong>Bitter Truth Stout</strong></td><td>Export Stout</td><td class="num">7.0%</td><td class="num">$20.00</td><td><span class="badge b-teal">Core</span></td><td>Molasses, dark roast, cocoa &bull; <em>Chocolate Cake, Oxtail</em></td></tr>
+                <tr><td><strong>OCD Saison</strong></td><td>Belgian Saison</td><td class="num">6.8%</td><td class="num">$24.00</td><td><span class="badge b-purple">Limited</span></td><td>Farmhouse yeast, spice, lemongrass &bull; <em>Seafood, Thai Curry</em></td></tr>
+                <tr><td><strong>Soca Sorrel Ale</strong></td><td>Fruited Spiced Ale</td><td class="num">5.8%</td><td class="num">$18.00</td><td><span class="badge b-gold">Seasonal</span></td><td>Tart sorrel, ginger, clove &bull; <em>Pastelles, Black Cake</em></td></tr>
+                <tr><td><strong>Sugarcane K&ouml;lsch</strong></td><td>Heritage K&ouml;lsch</td><td class="num">5.2%</td><td class="num">$16.00</td><td><span class="badge b-teal">Core</span></td><td>Clean malt, cane sweetness, lime &bull; <em>Grilled Fish, Ceviche</em></td></tr>
+                <tr><td><strong>Tamarind Gose</strong></td><td>Experimental Sour</td><td class="num">4.5%</td><td class="num">$19.00</td><td><span class="badge b-purple">Limited</span></td><td>Tamarind tart, sea salt, coriander &bull; <em>Chow, Bake &amp; Shark</em></td></tr>
+                <tr><td><strong>Maracas Mist</strong></td><td>Citrus Wheat</td><td class="num">5.0%</td><td class="num">$16.00</td><td><span class="badge b-teal">Core</span></td><td>Citrus zest, soft wheat &bull; <em>Bake &amp; Shark, Grilled Shrimp</em></td></tr>
+                <tr><td><strong>Soca Starter</strong></td><td>Session IPA</td><td class="num">4.8%</td><td class="num">$15.00</td><td><span class="badge b-teal">Core</span></td><td>Tropical hops, low bitterness &bull; <em>BBQ Chicken, Pizza</em></td></tr>
+                <tr><td><strong>Midnight Robber</strong></td><td>Strong Stout</td><td class="num">8.0%</td><td class="num">$25.00</td><td><span class="badge b-purple">Limited</span></td><td>Dark roast, molasses spice &bull; <em>Steak, Dark Chocolate</em></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>7.2 Krewe Rewards Catalogue (16 PostgreSQL Rewards)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Reward Name</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th class="num">Points</th>
+                  <th>Initial Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td><strong>Krewe Sticker Pack</strong></td><td>Merchandise</td><td><span class="badge b-teal">Physical</span></td><td class="num">250</td><td>Pending</td></tr>
+                <tr><td>2</td><td><strong>Limited Edition Island Teku Glass</strong></td><td>Drinkware</td><td><span class="badge b-teal">Physical</span></td><td class="num">350</td><td>Pending</td></tr>
+                <tr><td>3</td><td><strong>Free 6-Pack of J&rsquo;ouvert Lager</strong></td><td>Rewards</td><td><span class="badge b-blue">Voucher</span></td><td class="num">400</td><td>Approved</td></tr>
+                <tr><td>4</td><td><strong>Custom Brew Lab 20% Batch Discount</strong></td><td>Discount</td><td><span class="badge b-gold">Discount</span></td><td class="num">500</td><td>Approved</td></tr>
+                <tr><td>5</td><td><strong>Jeff Brewery Can Glass</strong></td><td>Drinkware</td><td><span class="badge b-teal">Physical</span></td><td class="num">600</td><td>Pending</td></tr>
+                <tr><td>6</td><td><strong>10% Off Next Order</strong></td><td>Discount</td><td><span class="badge b-gold">Discount</span></td><td class="num">750</td><td>Approved</td></tr>
+                <tr><td>7</td><td><strong>Couva Estate VIP Taproom Pass (2 Guests)</strong></td><td>Experience</td><td><span class="badge b-orange">Experience</span></td><td class="num">750</td><td>Pending</td></tr>
+                <tr><td>8</td><td><strong>Krewe Brewery Cap</strong></td><td>Apparel</td><td><span class="badge b-teal">Physical</span></td><td class="num">850</td><td>Pending</td></tr>
+                <tr><td>9</td><td><strong>Krewe T-Shirt (Limited)</strong></td><td>Apparel</td><td><span class="badge b-teal">Physical</span></td><td class="num">1,200</td><td>Pending</td></tr>
+                <tr><td>10</td><td><strong>Free Beer Voucher (330ml)</strong></td><td>Rewards</td><td><span class="badge b-blue">Voucher</span></td><td class="num">1,500</td><td>Approved</td></tr>
+                <tr><td>11</td><td><strong>Krewe Gift Box</strong></td><td>Merchandise</td><td><span class="badge b-teal">Physical</span></td><td class="num">1,800</td><td>Pending</td></tr>
+                <tr><td>12</td><td><strong>Limited Drop Early Access</strong></td><td>Access</td><td><span class="badge b-blue">Voucher</span></td><td class="num">2,000</td><td>Approved</td></tr>
+                <tr><td>13</td><td><strong>Free Tasting Flight</strong></td><td>Experience</td><td><span class="badge b-orange">Experience</span></td><td class="num">2,500</td><td>Pending</td></tr>
+                <tr><td>14</td><td><strong>Personalised Krewe Glass</strong></td><td>Merchandise</td><td><span class="badge b-teal">Physical</span></td><td class="num">3,000</td><td>Pending</td></tr>
+                <tr><td>15</td><td><strong>Krewe Members Night</strong></td><td>Experience</td><td><span class="badge b-orange">Experience</span></td><td class="num">3,500</td><td>Pending</td></tr>
+                <tr><td>16</td><td><strong>Brewday Experience</strong></td><td>Prestige</td><td><span class="badge b-orange">Experience</span></td><td class="num">5,000</td><td>Pending</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 8: DATABASE DOCUMENTATION -->
+        <section id="sec-8" class="page-break">
+          <h2 class="sec-title"><span class="sec-num">08</span> Database Architecture &amp; Schema</h2>
+          <p>
+            The database runs on <strong>Google Cloud SQL for PostgreSQL 18</strong> (instance <code>jeff-brewery</code>, database <code>postgres</code>) and comprises <strong>23 normalised tables and 1 compatibility view</strong> (<code>krewe_rewards</code>) organised into 6 logical domains. Schema definitions are versioned in <code>schema.sql</code>, <code>migrations/001_krewe_rewards_system.sql</code>, and <code>seed.sql</code>.
+          </p>
+
+          <div class="chart-grid">
+            <div class="chart-card">
+              <h4>Chart 3 &mdash; Database Tables by Domain</h4>
+              <div class="chart-sub">Distribution of the 23 PostgreSQL tables across 6 domains.</div>
+              <div class="chart-box">
+                <canvas id="dbDomainsChart"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <h4>Chart 4 &mdash; Codebase Composition (Lines of Code)</h4>
+              <div class="chart-sub">Breakdown of ~19,700 non-blank lines across application layers.</div>
+              <div class="chart-box">
+                <canvas id="locChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <h3>8.1 Complete Entity Relationship Diagram (ERD)</h3>
+          <div class="diagram-card">
+            <div class="diagram-title">Figure 5 &mdash; PostgreSQL Entity Relationship Diagram (23 Tables)</div>
+            <div class="mermaid">
+erDiagram
+    USERS ||--o| KREWE_PROFILES : "tier"
+    USERS ||--o| USER_POINTS : "balance"
+    USERS ||--o{ USER_BADGES : "earns"
+    BADGES ||--o{ USER_BADGES : "defines"
+    USERS ||--o{ USER_ADDRESSES : "saves"
+    USERS ||--o{ USER_SAVED_CARDS : "vaults"
+    USERS |o--o{ ORDERS : "places"
+    ORDERS ||--|{ ORDER_ITEMS : "contains"
+    USERS ||--o{ CUSTOM_RECIPES : "designs"
+    CUSTOM_RECIPES ||--o{ RECIPE_TIMELINE_STAGES : "tracks"
+    BEERS ||--o{ BEER_FLAVOR_TAGS : "tags"
+    BEERS ||--o{ BEER_FOOD_PAIRINGS : "pairs"
+    BEERS ||--o{ REVIEWS : "rated"
+    USERS |o--o{ REVIEWS : "writes"
+    USERS ||--o{ REWARD_REDEMPTIONS : "redeems"
+    REWARDS ||--o{ REWARD_REDEMPTIONS : "fulfilled"
+    USERS ||--o{ POINTS_TRANSACTIONS : "ledger"
+    ORDERS |o--o{ POINTS_TRANSACTIONS : "earns"
+    REWARD_REDEMPTIONS |o--o{ POINTS_TRANSACTIONS : "spends"
+    USERS ||--o{ WISHLIST_ITEMS : "wishes"
+    USERS |o--o{ ACTIVITY_EVENTS : "logs"
+    BEERS ||--o{ AI_RECOMMENDATIONS : "source"
+    BEERS ||--o{ AI_RECOMMENDATIONS : "target"
+            </div>
+          </div>
+
+          <div class="callout">
+            <strong>Design Note (Polymorphic Order Lines):</strong> <code>order_items.product_id</code> is intentionally not a foreign key because a single order line can reference a beer, merchandise item, custom recipe, or gift card (distinguished by <code>item_type</code>). Product names and unit prices are snapshotted at checkout so historical invoices remain immutable even if catalog prices change later.
+          </div>
+
+          <h3 id="sec-8-dict">8.2 Complete Data Dictionary (23 Tables + 1 View)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Domain</th>
+                  <th>Table / View</th>
+                  <th>Primary Key</th>
+                  <th>Foreign Keys &amp; Key Constraints</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td rowspan="6"><span class="badge b-teal">1. Identity</span></td><td><code>users</code></td><td><code>id</code> (VARCHAR 36)</td><td><code>email UNIQUE</code>; <code>role IN (customer,admin,brewer)</code></td><td>Account credentials (bcrypt hash), profile metadata &amp; role</td></tr>
+                <tr><td><code>krewe_profiles</code></td><td><code>user_id</code> (PK, FK)</td><td>FK &rarr; <code>users</code> (CASCADE); <code>tier CHECK</code> (4 tiers)</td><td>1:1 display rank, next rank threshold &amp; Carnival tier</td></tr>
+                <tr><td><code>badges</code></td><td><code>id</code> (VARCHAR 50)</td><td><code>required_points &ge; 0</code></td><td>Master achievement badge definitions</td></tr>
+                <tr><td><code>user_badges</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>users</code>, <code>badges</code>; <code>UNIQUE(user_id, badge_id)</code></td><td>Unlocked badges per customer</td></tr>
+                <tr><td><code>user_addresses</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>users</code> (CASCADE)</td><td>Customer saved delivery address book</td></tr>
+                <tr><td><code>user_saved_cards</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>users</code> (CASCADE); <code>gateway_token UNIQUE</code></td><td>Masked payment vault (last 4 digits &amp; token only; no PAN/CVC)</td></tr>
+
+                <tr><td rowspan="4"><span class="badge b-orange">2. Catalog</span></td><td><code>beers</code></td><td><code>id</code> (VARCHAR 64)</td><td><code>availability IN (CORE,LIMITED,SEASONAL,CUSTOM)</code></td><td>Craft beer catalog, ABV, IBU, live price &amp; inventory</td></tr>
+                <tr><td><code>beer_flavor_tags</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>beers</code> (CASCADE); indexed on <code>tag</code></td><td>1NF normalised flavour notes per beer</td></tr>
+                <tr><td><code>beer_food_pairings</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>beers</code> (CASCADE)</td><td>1NF normalised Trinbagonian culinary pairings</td></tr>
+                <tr><td><code>merch_items</code></td><td><code>id</code> (VARCHAR 32)</td><td><code>category IN (Apparel,Glassware,Accessories)</code></td><td>Branded merchandise items &amp; sold-out status</td></tr>
+
+                <tr><td rowspan="2"><span class="badge b-blue">3. Orders</span></td><td><code>orders</code></td><td><code>id</code> (<code>JB-#####</code>)</td><td>FK &rarr; <code>users</code> (SET NULL); <code>status</code> &amp; <code>delivery_method</code> CHECKs</td><td>Order header, totals, shipping, masked payment &amp; points earned</td></tr>
+                <tr><td><code>order_items</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>orders</code> (CASCADE); <code>item_type CHECK</code></td><td>Immutable line items snapshotting product name &amp; unit price</td></tr>
+
+                <tr><td rowspan="2"><span class="badge b-gold">4. Brew Lab</span></td><td><code>custom_recipes</code></td><td><code>id</code> (VARCHAR 64)</td><td>FK &rarr; <code>users</code> (CASCADE); <code>batch_id UNIQUE</code></td><td>Customer-designed lager recipes, telemetry &amp; batch progress</td></tr>
+                <tr><td><code>recipe_timeline_stages</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>custom_recipes</code> (CASCADE); <code>status CHECK</code></td><td>5-stage brewing timeline (Mashing &rarr; Canning)</td></tr>
+
+                <tr><td rowspan="8"><span class="badge b-purple">5. Loyalty &amp; Content</span></td><td><code>rewards</code></td><td><code>id</code> (SERIAL)</td><td><code>name UNIQUE</code>; <code>points_required &gt; 0</code>; <code>stock &ge; 0</code>; <code>reward_type CHECK</code></td><td>16-item Krewe rewards catalog (with generated <code>cost_points</code>)</td></tr>
+                <tr><td><code>krewe_rewards</code> <em>(View)</em></td><td>&mdash;</td><td>Read-only projection of <code>rewards</code></td><td>Backward-compatible view for legacy queries</td></tr>
+                <tr><td><code>user_points</code></td><td><code>id</code> (BIGSERIAL)</td><td><code>user_id UNIQUE</code> FK &rarr; <code>users</code>; <code>available_points &ge; 0</code></td><td>Authoritative 1:1 customer points balance &amp; lifetime totals</td></tr>
+                <tr><td><code>reward_redemptions</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>users</code>, <code>rewards</code> (RESTRICT); <code>redemption_reference</code> &amp; <code>voucher_code</code> UNIQUE</td><td>Fulfilment record (Pending &rarr; Approved &rarr; Ready &rarr; Fulfilled / Cancelled / Refunded)</td></tr>
+                <tr><td><code>points_transactions</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>users</code>, <code>orders</code>, <code>reward_redemptions</code>; <code>points_amount &lt;&gt; 0</code>; partial unique index on <code>order_id</code></td><td>Immutable audit ledger for every point credit, debit, refund &amp; admin adjustment</td></tr>
+                <tr><td><code>reviews</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>beers</code> (CASCADE), <code>users</code> (SET NULL); <code>rating 1..5</code></td><td>Customer beer ratings &amp; tasting reviews</td></tr>
+                <tr><td><code>wishlist_items</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>users</code> (CASCADE); <code>UNIQUE(user_id, product_id)</code></td><td>Saved favourite beers and merch</td></tr>
+                <tr><td><code>blog_posts</code></td><td><code>id</code> (SERIAL)</td><td><code>slug UNIQUE</code></td><td>Brewery articles, stories &amp; food pairing guides</td></tr>
+
+                <tr><td rowspan="2"><span class="badge b-gray">6. Audit &amp; AI</span></td><td><code>activity_events</code></td><td><code>id</code> (<code>EVT-...</code>)</td><td>FK &rarr; <code>users</code> (SET NULL); <code>event_type CHECK</code></td><td>Real-time event feed for the Admin Operations Center</td></tr>
+                <tr><td><code>ai_recommendations</code></td><td><code>id</code> (BIGSERIAL)</td><td>FK &rarr; <code>beers</code> (source &amp; target, CASCADE)</td><td>Recommendation funnel metrics (views, clicks, cart adds, purchases)</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="sec-8-tx">8.3 Normalisation, Integrity &amp; Concurrency Control</h3>
+          <ul>
+            <li><strong>Normalisation (1NF &ndash; 3NF):</strong> Multi-valued attributes (flavour tags, food pairings, badges, fermentation stages) are separated into child tables. Intentional denormalisation is restricted to immutable invoice snapshots in <code>order_items</code> and display-tier syncing in <code>krewe_profiles</code>.</li>
+            <li><strong>Duplicate Protection:</strong> A partial unique index <code>uq_pt_order_purchase_earn</code> on <code>points_transactions(order_id, transaction_type)</code> guarantees an order can earn points once and be reversed once.</li>
+            <li><strong>Row-Level Locking:</strong> All financial and loyalty mutations execute inside <code>BEGIN &hellip; COMMIT</code> transactions using <code>SELECT &hellip; FOR UPDATE</code> on <code>user_points</code> and <code>rewards</code>, eliminating race conditions, double-spending, overselling, and negative balances.</li>
+          </ul>
+
+          <h4>Key Verification &amp; Reporting SQL Queries</h4>
+<pre><code>-- Ledger consistency audit: verify every customer's balance matches their transaction history
+SELECT up.user_id, up.available_points, COALESCE(SUM(pt.points_amount), 0) AS ledger_total
+FROM user_points up
+LEFT JOIN points_transactions pt ON pt.user_id = up.user_id
+GROUP BY up.user_id, up.available_points
+HAVING up.available_points &lt;&gt; COALESCE(SUM(pt.points_amount), 0);</code></pre>
+        </section>
+
+        <!-- SECTION 9: ROUTES & API REFERENCE -->
+        <section id="sec-9" class="page-break">
+          <h2 class="sec-title"><span class="sec-num">09</span> Routes &amp; API Reference</h2>
+          <p>
+            All endpoints follow the pattern <code>?route=&lt;controller&gt;/&lt;action&gt;</code> (also accessible as clean URLs via Apache <code>mod_rewrite</code>).
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Endpoint</th>
+                  <th>Method</th>
+                  <th>Auth</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>auth/login</code>, <code>auth/register</code>, <code>auth/logout</code></td><td>POST / GET</td><td>Public</td><td>Account registration (+100 welcome points), bcrypt login &amp; logout</td></tr>
+                <tr><td><code>cart/get</code>, <code>add</code>, <code>update</code>, <code>remove</code>, <code>clear</code></td><td>GET / POST</td><td>Public</td><td>AJAX cart drawer operations with gift card <code>custom_metadata</code></td></tr>
+                <tr><td><code>craft/addCustomToCart</code></td><td>POST</td><td>Public</td><td>Persists custom lager recipe &amp; 5 stages to PostgreSQL and adds to cart</td></tr>
+                <tr><td><code>checkout</code> &amp; <code>checkout/invoice</code></td><td>POST / GET</td><td><span class="badge b-blue">User</span></td><td>Transactional order commit &amp; IDOR-guarded invoice viewer</td></tr>
+                <tr><td><code>krewe/redeem</code></td><td>POST</td><td><span class="badge b-blue">User</span></td><td>Atomically redeems a reward; returns reference &amp; voucher code (401 if guest)</td></tr>
+                <tr><td><code>krewe/cancelRedemption</code></td><td>POST</td><td><span class="badge b-blue">Owner</span></td><td>Cancels customer&rsquo;s own Pending redemption and refunds points</td></tr>
+                <tr><td><code>profile/update</code>, <code>saveAddress</code>, <code>saveCard</code></td><td>POST</td><td><span class="badge b-blue">Owner</span></td><td>Updates user profile, delivery address book &amp; tokenised card vault</td></tr>
+                <tr><td><code>chatbot/ask</code>, <code>getRecommendations</code></td><td>POST / GET</td><td>Public</td><td>TriniChat intent engine, beer comparisons &amp; personalised scoring</td></tr>
+                <tr><td><code>admin/saveReward</code>, <code>toggleRewardStatus</code></td><td>POST</td><td><span class="badge b-red">Admin</span></td><td>Create/edit Krewe rewards and activate/deactivate catalogue items</td></tr>
+                <tr><td><code>admin/updateRedemptionStatus</code></td><td>POST</td><td><span class="badge b-red">Admin</span></td><td>Progresses fulfilment status; auto-refunds points &amp; stock on Cancel/Refund</td></tr>
+                <tr><td><code>admin/adjustCustomerPoints</code></td><td>POST</td><td><span class="badge b-red">Admin</span></td><td>Adjusts customer balance with mandatory audit reason &amp; non-negative guard</td></tr>
+                <tr><td><code>admin/updateOrderStatus</code></td><td>POST</td><td><span class="badge b-red">Admin</span></td><td>Updates order status; auto-reverses earned points if order is Cancelled</td></tr>
+                <tr><td><code>admin/addProduct</code>, <code>updateProduct</code>, <code>exportReport</code></td><td>POST / GET</td><td><span class="badge b-red">Admin</span></td><td>Inventory management and CSV/JSON report downloads</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 10: BUSINESS RULES & SECURITY -->
+        <section id="sec-10">
+          <h2 class="sec-title"><span class="sec-num">10</span> Business Rules &amp; Security Architecture</h2>
+          <div class="feature-grid">
+            <div class="feature-card">
+              <h4>Key Business Rules</h4>
+              <ul>
+                <li><strong>Currency:</strong> Trinidad &amp; Tobago Dollar (TTD)</li>
+                <li><strong>Delivery:</strong> $15.00 TT-Post Express (2&ndash;3 days); Taproom pickup free</li>
+                <li><strong>Points Earning:</strong> 10 points per $1.00 spent (minimum 50 pts)</li>
+                <li><strong>Checkout Points Discount:</strong> 500 points = $5.00 off</li>
+                <li><strong>Promo Codes:</strong> <code>LIME10</code> (10%), <code>KREWE5</code> ($5), <code>CARIBBEAN</code> ($10)</li>
+                <li><strong>Age Policy:</strong> Mandatory 18+ drinking age notice</li>
+              </ul>
+            </div>
+            <div class="feature-card">
+              <h4>Security Controls</h4>
+              <ul>
+                <li><strong>Passwords:</strong> Bcrypt hashing (<code>password_hash</code> / <code>password_verify</code>)</li>
+                <li><strong>SQL Injection:</strong> 100% PDO prepared statements (<code>EMULATE_PREPARES = false</code>)</li>
+                <li><strong>IDOR Protection:</strong> Invoices, addresses, cards &amp; redemptions filtered by <code>user_id</code></li>
+                <li><strong>Server-Side Truth:</strong> Prices, discounts &amp; points recalculated server-side</li>
+                <li><strong>Payment Safety:</strong> Raw card number &amp; CVC purged immediately; masked last 4 only</li>
+                <li><strong>XSS &amp; Server:</strong> <code>htmlspecialchars</code> output escaping; <code>.htaccess</code> blocks dotfiles</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 11: CLOUD DEPLOYMENT -->
+        <section id="sec-11">
+          <h2 class="sec-title"><span class="sec-num">11</span> Cloud Deployment &amp; Environment</h2>
+          <p>
+            The application is containerised via <code>Dockerfile</code> (<code>php:8.2-apache</code> with <code>pdo_pgsql</code> and <code>mod_rewrite</code>) and deployed to <strong>Google Cloud Run</strong> in <code>us-central1</code>. When <code>INSTANCE_CONNECTION_NAME</code> is present, <code>Database::connect()</code> automatically routes PostgreSQL traffic over the private Cloud SQL Unix socket (<code>/cloudsql/cts-college-mystudymate-ai:us-central1:jeff-brewery</code>), eliminating public-IP firewall timeouts.
+          </p>
+<pre><code>gcloud run deploy jeff-brewery --source . `
+  --add-cloudsql-instances=cts-college-mystudymate-ai:us-central1:jeff-brewery `
+  --set-env-vars=INSTANCE_CONNECTION_NAME=cts-college-mystudymate-ai:us-central1:jeff-brewery `
+  --region=us-central1 --project=cts-college-mystudymate-ai --allow-unauthenticated</code></pre>
+        </section>
+
+        <!-- SECTION 12: TESTING & QA PLAN -->
+        <section id="sec-12" class="page-break">
+          <h2 class="sec-title"><span class="sec-num">12</span> Testing &amp; Quality Assurance Plan</h2>
+          <p>
+            The table below documents the core functional, concurrency, and security test scenarios verified against the PostgreSQL-backed application.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Test Scenario</th>
+                  <th>Expected Behaviour</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>T01</strong></td><td>New Customer Registration</td><td>User created with bcrypt hash, 100 welcome points, ledger entry &amp; starter badge</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T02</strong></td><td>Invalid Login Credentials</td><td>Rejected against live PostgreSQL with &ldquo;Invalid email or password mismatch&rdquo;</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T03</strong></td><td>Digital Gift Voucher Config</td><td>Live preview updates; added to cart with recipient metadata &amp; saved on checkout</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T04</strong></td><td>Craft Your Own Lager</td><td>Saved to <code>custom_recipes</code> + 5 stages; priced $25 / $175 (Pilot) in cart</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T05</strong></td><td>Checkout Points Earning</td><td>Order saved atomically; 10 pts/$1 credited; stock decremented; cart cleared</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T06</strong></td><td>Insufficient Stock Guard</td><td>Transaction rolls back cleanly; zero stock or points modified</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T07</strong></td><td>Valid Reward Redemption</td><td>Modal confirms; points deducted; unique <code>KRW-</code> ref &amp; <code>JB-</code> voucher generated</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T08</strong></td><td>Insufficient Points / Out of Stock</td><td>Backend rejects redemption; balance and stock remain untouched</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T09</strong></td><td>Unauthorised Redemption</td><td>Guest POST to <code>krewe/redeem</code> returns HTTP 401</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T10</strong></td><td>Admin Fulfilment &amp; Refund</td><td>Status updates visible in profile; Cancelled/Refunded returns points &amp; stock</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T11</strong></td><td>Order Cancellation Reversal</td><td>Cancelling an order creates one <code>order_reversal</code> row; duplicate blocked</td><td><span class="badge b-teal">Pass</span></td></tr>
+                <tr><td><strong>T12</strong></td><td>Invoice IDOR &amp; Admin Guard</td><td>Cross-user invoice returns HTTP 403; non-admin redirected from <code>?route=admin</code></td><td><span class="badge b-teal">Pass</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 13: LIMITATIONS & GLOSSARY -->
+        <section id="sec-13">
+          <h2 class="sec-title"><span class="sec-num">13</span> Known Limitations, Future Work &amp; Glossary</h2>
+
+          <div class="callout warn">
+            <strong>Production Hardening Roadmap:</strong> (1) Move database credentials into Google Secret Manager; (2) integrate a live WiPay/Stripe payment webhook instead of the simulated checkout token; (3) replace static demo KPIs on the Admin overview with live SQL aggregates; (4) add <code>requireAdmin()</code> guards to remaining inventory AJAX routes and CSRF tokens to POST forms; (5) upgrade TriniChat from keyword intent matching to the Gemini API.
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Term</th>
+                  <th>Definition</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>ABV / IBU</strong></td><td>Alcohol by Volume (%) and International Bitterness Units (hop bitterness scale)</td></tr>
+                <tr><td><strong>The Krewe</strong></td><td>Jeff Brewery&rsquo;s Carnival-inspired loyalty community (Road Crew, Mas Band, Section Leader, Inner Circle)</td></tr>
+                <tr><td><strong>Row-Level Lock</strong></td><td>PostgreSQL <code>SELECT &hellip; FOR UPDATE</code> lock preventing concurrent edits to points or stock</td></tr>
+                <tr><td><strong>IDOR</strong></td><td>Insecure Direct Object Reference &mdash; mitigated by verifying <code>user_id</code> ownership on every record</td></tr>
+                <tr><td><strong>Cloud Run / Cloud SQL</strong></td><td>Google Cloud serverless container hosting connected to managed PostgreSQL over a private Unix socket</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+
+      <footer class="doc-footer">
+        <div><strong>Jeff Brewery Industries</strong> &mdash; Couva Industrial Estate, Trinidad &amp; Tobago</div>
+        <div>Website &amp; Database Documentation v2.0 &bull; December 2026</div>
+      </footer>
+    </article>
+  </div>
+
+  <script>
+    // Initialize Mermaid Diagrams
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#E0F2F1',
+        primaryTextColor: '#0F172A',
+        primaryBorderColor: '#00695C',
+        lineColor: '#475569',
+        secondaryColor: '#FFF3E0',
+        tertiaryColor: '#F8FAFC',
+        fontFamily: 'Inter, sans-serif',
+        fontSize: '13px'
+      }
+    });
+
+    // Chart 1: Krewe Rewards Points Ladder
+    const rewardsData = [
+      { name: 'Krewe Sticker Pack', pts: 250, type: 'Physical' },
+      { name: 'Island Teku Glass', pts: 350, type: 'Physical' },
+      { name: "Free 6-Pack J'ouvert", pts: 400, type: 'Voucher' },
+      { name: 'Brew Lab 20% Off', pts: 500, type: 'Discount' },
+      { name: 'Jeff Brewery Can Glass', pts: 600, type: 'Physical' },
+      { name: '10% Off Next Order', pts: 750, type: 'Discount' },
+      { name: 'VIP Taproom Pass (2)', pts: 750, type: 'Experience' },
+      { name: 'Krewe Brewery Cap', pts: 850, type: 'Physical' },
+      { name: 'Krewe T-Shirt (Ltd)', pts: 1200, type: 'Physical' },
+      { name: 'Free Beer Voucher', pts: 1500, type: 'Voucher' },
+      { name: 'Krewe Gift Box', pts: 1800, type: 'Physical' },
+      { name: 'Limited Drop Access', pts: 2000, type: 'Voucher' },
+      { name: 'Free Tasting Flight', pts: 2500, type: 'Experience' },
+      { name: 'Personalised Glass', pts: 3000, type: 'Physical' },
+      { name: 'Krewe Members Night', pts: 3500, type: 'Experience' },
+      { name: 'Brewday Experience', pts: 5000, type: 'Experience' }
+    ];
+    const typeColors = {
+      Physical: '#00695C',
+      Voucher: '#2563EB',
+      Discount: '#D97706',
+      Experience: '#FF6F00'
+    };
+
+    new Chart(document.getElementById('rewardsChart'), {
+      type: 'bar',
+      data: {
+        labels: rewardsData.map(r => r.name),
+        datasets: [{
+          label: 'Points Required',
+          data: rewardsData.map(r => r.pts),
+          backgroundColor: rewardsData.map(r => typeColors[r.type]),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              afterLabel: (ctx) => 'Type: ' + rewardsData[ctx.dataIndex].type
+            }
+          }
+        },
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: 'Krewe Points' } },
+          x: { ticks: { maxRotation: 40, minRotation: 30, font: { size: 11 } } }
+        }
+      }
+    });
+
+    // Chart 2: Beer Portfolio ABV vs Price
+    const beers = [
+      { name: 'Brechin Castle', abv: 4.2, price: 15 },
+      { name: 'Tamarind Gose', abv: 4.5, price: 19 },
+      { name: 'Soca Starter', abv: 4.8, price: 15 },
+      { name: "J'ouvert Lager", abv: 5.0, price: 15 },
+      { name: 'Maracas Mist', abv: 5.0, price: 16 },
+      { name: 'Sugarcane Kölsch', abv: 5.2, price: 16 },
+      { name: 'Soca Sorrel Ale', abv: 5.8, price: 18 },
+      { name: 'Island IPA', abv: 6.5, price: 18 },
+      { name: 'OCD Saison', abv: 6.8, price: 24 },
+      { name: 'Bitter Truth Stout', abv: 7.0, price: 20 },
+      { name: 'Midnight Robber', abv: 8.0, price: 25 }
+    ];
+
+    new Chart(document.getElementById('beersChart'), {
+      type: 'bar',
+      data: {
+        labels: beers.map(b => b.name),
+        datasets: [
+          {
+            label: 'Price (TTD $)',
+            data: beers.map(b => b.price),
+            backgroundColor: '#00695C',
+            borderRadius: 5,
+            yAxisID: 'yPrice'
+          },
+          {
+            label: 'ABV (%)',
+            data: beers.map(b => b.abv),
+            type: 'line',
+            borderColor: '#FF6F00',
+            backgroundColor: '#FF6F00',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            tension: 0.3,
+            yAxisID: 'yAbv'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          yPrice: { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: 'Price (TTD $)' } },
+          yAbv: { type: 'linear', position: 'right', beginAtZero: true, max: 10, grid: { drawOnChartArea: false }, title: { display: true, text: 'ABV (%)' } }
+        }
+      }
+    });
+
+    // Chart 3: Database Tables by Domain
+    new Chart(document.getElementById('dbDomainsChart'), {
+      type: 'bar',
+      data: {
+        labels: ['Loyalty & Content', 'Identity & Users', 'Catalog & Inventory', 'Orders & Commerce', 'Craft Brew Lab', 'Audit & AI'],
+        datasets: [{
+          label: 'Tables',
+          data: [7, 6, 4, 2, 2, 2],
+          backgroundColor: ['#7C3AED', '#00695C', '#FF6F00', '#2563EB', '#D97706', '#475569'],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: 'Number of Tables' } } }
+      }
+    });
+
+    // Chart 4: Codebase Composition
+    new Chart(document.getElementById('locChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['PHP Views (11,460)', 'PHP Controllers (2,730)', 'PHP Models (1,740)', 'Interactive ERD HTML (1,470)', 'JavaScript (1,020)', 'SQL Schema & Seed (790)', 'CSS & Router (480)'],
+        datasets: [{
+          data: [11460, 2730, 1740, 1470, 1020, 790, 480],
+          backgroundColor: ['#00695C', '#FF6F00', '#D97706', '#2563EB', '#7C3AED', '#0EA5E9', '#64748B'],
+          borderWidth: 2,
+          borderColor: '#FFFFFF'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

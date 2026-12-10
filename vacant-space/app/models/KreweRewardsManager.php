@@ -36,7 +36,24 @@ class KreweRewardsManager {
      * and returns their complete PostgreSQL-backed loyalty account summary.
      */
     public static function getUserAccount(string $userId, ?PDO $externalDb = null): array {
-        $db = $externalDb ?: Database::connect();
+        try {
+            $db = $externalDb ?: Database::connect();
+        } catch (Exception $e) {
+            error_log("KreweRewardsManager::getUserAccount DB error: " . $e->getMessage());
+            $rankInfo = self::calculateRankInfo(0);
+            return [
+                'user_id'                  => $userId,
+                'available_points'         => 0,
+                'lifetime_points_earned'   => 0,
+                'lifetime_points_redeemed' => 0,
+                'rewards_redeemed_count'   => 0,
+                'current_rank'             => $rankInfo['name'],
+                'next_rank'                => $rankInfo['next'],
+                'next_rank_points'         => $rankInfo['next_points'],
+                'tier'                     => $rankInfo['name'],
+                'rank_info'                => $rankInfo
+            ];
+        }
 
         // Check user_points first
         $stmt = $db->prepare("
@@ -110,7 +127,12 @@ class KreweRewardsManager {
      * If $userId is provided, includes `user_redemptions_count` and eligibility flags for each reward.
      */
     public static function getCatalogue(bool $activeOnly = true, ?string $userId = null): array {
-        $db = Database::connect();
+        try {
+            $db = Database::connect();
+        } catch (Exception $e) {
+            error_log("KreweRewardsManager::getCatalogue DB error: " . $e->getMessage());
+            return [];
+        }
 
         $sql = "SELECT * FROM rewards";
         if ($activeOnly) {

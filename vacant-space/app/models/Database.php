@@ -32,7 +32,7 @@ class Database {
         }
 
         // Pull connection details from .env / environment variables
-        $host = getenv('DB_HOST') ?: '35.255.129.220';
+        $host = getenv('DB_HOST') ?: '34.10.173.235';
         $port = getenv('DB_PORT') ?: '5432';
         $dbname = getenv('DB_NAME') ?: 'postgres';
         $username = getenv('DB_USER') ?: 'postgres';
